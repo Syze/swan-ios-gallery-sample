@@ -426,6 +426,10 @@ extension ViewController {
     /// real outer layer on Vision (784 labelled photos: 70 coats caught, 4 fitted tops lost).
     static let looseGarmentLabels: Set<String> = ["gown", "sari", "kimono", "wedding_dress", "cloak", "poncho", "bathrobe", "costume", "jacket"]
     static let looseGarmentLine: Float = 0.3
+    /// On, the legs check (`looseLegsFit`) is skipped on a profile (see `profileTorsoReadEnabled`): seen side-on the
+    /// legs stack, so the leg outline is wide for the joints even in fitted trousers. The torso check (read by depth
+    /// there) and the garment labels still apply. Off: the legs check runs on every photo.
+    static let looseGarmentSkipsProfiles = true
     /// Fit at or under which a region reads as loose clothing (torso 0.35 is a width 1.25× the
     /// joints imply). Not when an object covers the region, and legs only when standing with legs apart.
     static let looseTorsoFit: Double = 0.35
@@ -435,6 +439,37 @@ extension ViewController {
     /// On, a full-length photo whose torso width could not be read gets no tier: it stays in the
     /// grid but is never pre-selected, since the Muse cannot be measured from it.
     static let torsoUnreadNoTier = true
+    /// On, a true profile (shoulders under `profileShoulderSpread` apart, as a share of the torso length) reads
+    /// its torso from the body's depth instead of its width: the rows run through the whole silhouette, arm
+    /// included, and the fit compares that depth with `profileTorsoDepth` times the torso length, on the
+    /// usual torso curve. The arms, which lie over the torso in a profile, take the torso's fit. Off, a
+    /// profile's torso rows stop at the arm, read as nothing, and the photo gets no tier (`torsoUnreadNoTier`).
+    static let profileTorsoReadEnabled = true
+    static let profileShoulderSpread: Double = 0.20
+    /// A fitted body's depth at the chest, as a share of the torso length. On the labelled sets' standing
+    /// profiles, fitted bodies read 0.41–0.54 and loose outfits 0.57 and over; 0.46 puts the loose line
+    /// (torso fit 0.35) at 0.57.
+    static let profileTorsoDepth: Double = 0.46
+    /// A depth over this share of the torso length is not a body (the row ran into something beside it); the
+    /// usual read stands then.
+    static let profileTorsoDepthMax: Double = 0.90
+    /// On, a side whose face reads between the cut and `sessionRescueMaxDistance` is still taken as the shopper when a
+    /// sure match (`sessionRescueAnchorDistance` or under) was taken within `sessionRescueWindowSeconds` of it in the
+    /// same outfit (torso colour within `sessionRescueOutfitDeltaE`): a profile the face model cannot place, from the
+    /// same session as a front it can. A selfie anchor carries no outfit read, so identity and time alone decide
+    /// there. The photo is sent at the end of the scan with its real distance. Off: the face line alone decides.
+    static let sessionRescueEnabled = true
+    static let sessionRescueMaxDistance: Float = 0.75
+    static let sessionRescueAnchorDistance: Float = 0.50
+    static let sessionRescueWindowSeconds: TimeInterval = 120
+    static let sessionRescueOutfitDeltaE: Double = 20
+    /// The same clothes: the torso's mean colour (CIELAB) within `sessionRescueOutfitDeltaE`. True when the anchor has
+    /// no torso read (a selfie); false when the candidate has none.
+    static func sameOutfit(_ candidate: [String: [Double]]?, anchor: [String: [Double]]?) -> Bool {
+        guard let y = anchor?["torso"], y.count == 3 else { return true }
+        guard let x = candidate?["torso"], x.count == 3 else { return false }
+        return zip(x, y).reduce(0.0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }.squareRoot() <= sessionRescueOutfitDeltaE
+    }
     /// On, a photo of the shopper sitting gets no tier: it stays in the grid but is never pre-selected,
     /// since the Muse needs a standing body. On 1021 labelled photos, 73 sitting photos reached Tier A at 0.55.
     static let sittingNoTier = true
@@ -534,6 +569,15 @@ extension ViewController {
     /// Knees the head-to-toe check needs with `headToAnkleOnly`: on 1021 labelled photos, the 4
     /// pre-selects a knee rules out are all ones the backend refuses.
     static let gateKnees = 1
+    /// On, a side photo cut at the knee passes the head-to-toe gate as a knee-length side: head in frame, no
+    /// ankle, `kneeLengthKnees` knees, and the shoulders turned to a side (`sideShoulderSpread`). It is sent
+    /// with `kneeUp: true`, which the page picks only when no head-to-toe photo is left for a side slot.
+    /// Fronts and three-quarters stay head to toe. Off: a knee-length photo is not head to toe.
+    static let kneeLengthSidesEnabled = true
+    static let kneeLengthKnees = 2
+    /// Where the knee sits in a standing body, as a share of its height: the body-size gate's estimate
+    /// of the full height when no ankle is in frame.
+    static let kneeLengthHeightShare: Double = 0.73
 
     /// Body turn, in degrees, from which a full-length photo is a side. Estimated from
     /// the shoulder spread against a front's spread, to about ±10°.

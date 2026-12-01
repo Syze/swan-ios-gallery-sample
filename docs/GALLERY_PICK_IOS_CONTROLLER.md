@@ -19,7 +19,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`). |
 | `Helpers.swift` | Small shared helpers. |
 | `SwanEnvironment.swift` | The values that differ between a sandbox and a production build: page URL, session URL, key, scan report. |
-| `ScanReport.swift` | Posts a JSON report of each scan in sandbox builds; off in production. |
+| `ScanReport.swift` | Posts a JSON report of each scan to Swan's scan ingest; `SwanEnvironment` turns it off. |
 | `FaceRecognition.swift` | Runs the face recognition model and compares faces. |
 | `FaceExpression.swift` | Reads facial expression (smile, blink, brows, eyes, iris size) from a face crop. |
 | `FaceCover.swift` | Reads what covers a selfie's face (hairline band, jaw band, face oval) from a face crop. |
@@ -74,16 +74,24 @@ Every step of finding and filtering photos is on the device:
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or
    an animal beside the shopper (`animalBesideDrops`),
-   faces too small, and photos that are not head to toe are dropped here (a
-   head-to-knee photo counts as not head to toe: the knee rule is off, behind
-   `kneeLengthEnabled`). Each remaining photo is sorted by shape: a selfie is
+   faces too small, and photos that are not head to toe are dropped here. One
+   exception: a side cut at the knee (head, both knees, no ankle, shoulders
+   turned) passes as a knee-length side and is sent with `kneeUp: true`, which
+   the page picks only when no head-to-toe side is left (`kneeLengthSidesEnabled`);
+   fronts and three-quarters must be head to toe. Each remaining photo is sorted by shape: a selfie is
    a face with no knee or ankle in frame and eye spacing of 60 px or more in
    the original (from the Vision eye landmarks); a full-length photo is
    front, three-quarter (turned 30° to 45°, by the shoulders) or side (45°
    and over).
 3. Each remaining face is compared with the selfie by the SFace model. A
    distance under 0.60 is a match. Borderline matches are decided at the end
-   of the scan.
+   of the scan. A side between 0.60 and 0.75 is scored all the same and kept
+   aside: it joins the matches at the end when a match at 0.50 or under was
+   taken within two minutes of it in the same clothes (torso colour; a selfie
+   anchor has no torso read, so identity and time alone decide), since a 90°
+   profile often reads just over the cut (`sessionRescueEnabled`). It is sent
+   with the held-back matches, with its real distance, and the scan report
+   marks it `rescuedBy` the match.
 4. Matches are scored for the Muse with Apple Vision (face quality, pose,
    head angle, light, sharpness, hats, sunglasses, hands, clothing) and the
    MediaPipe expression model (smile, blink, brows, eyes, iris size, the
@@ -121,7 +129,13 @@ Every step of finding and filtering photos is on the device:
    0 to 1: Tier A at 0.60, usable down to 0.45. A body under 400 px tall,
    blurred, a quarter or more under objects, or in a loose outfit is not
    usable; one whose torso width could not be read keeps its T but gets no
-   tier, so it is never pre-selected (`torsoUnreadNoTier`). The face
+   tier, so it is never pre-selected (`torsoUnreadNoTier`). A true profile,
+   with the shoulders on one spot, reads its torso from the body's depth
+   instead, the arm included, against a fitted body's depth
+   (`profileTorsoReadEnabled`, `profileTorsoDepth`), so a 90° side can be
+   scored and picked; the arms take the torso's fit there, and the
+   loose-garment legs check is skipped, since the legs stack side-on
+   (`looseGarmentSkipsProfiles`). The face
    filters do not apply to these photos. The mean colour of the top and the
    trousers is sent with each, so the page can tell two outfits apart. Each
    match also gets an order for the grid: Tier A above
@@ -181,11 +195,11 @@ dropped. Verdicts and face embeddings stay on the phone between scans, in the
 app's private folder described above; everything else exists only in memory
 during the scan.
 
-## Scan report, sandbox builds only
+## Scan report
 
 | Setting | Sandbox | Production | What it does when set |
 |---|---|---|---|
-| `scanReport` in `SwanEnvironment.swift` | set | nil | Posts one JSON report per scan to Swan's scan ingest (`devphotoingest.api.swanvision.ai`, with its ingest key, gzipped, retried on server and network errors): each match with its score and readings, the withdrawn matches and why, the end-of-scan checks (usual eye openness, usual sharpness, gaze resting point), the page's picks, the scan summary and the phone model. Photo ids are cut to 8 characters, except `dupGroup`, which carries the full photo identifier. No images, face embeddings or tokens; the signed-in email goes along as `account`, which the ingest lists scans by (`GET /v1/scans?account=<email>`, or the Account box on its page); it does hold each photo's face and body measurements (`scoreInputs`) and capture time, so treat it as personal data. |
+| `scanReport` in `SwanEnvironment.swift` | set | set (nil turns it off) | Posts one JSON report per scan to Swan's scan ingest (`devphotoingest.api.swanvision.ai`, with its ingest key, gzipped, retried on server and network errors): each match with its score and readings, the withdrawn matches and why, the end-of-scan checks (usual eye openness, usual sharpness, gaze resting point), the page's picks, the scan summary and the phone model. Photo ids are cut to 8 characters, except `dupGroup`, which carries the full photo identifier. No images, face embeddings or tokens; the signed-in email goes along as `account`, which the ingest lists scans by (`GET /v1/scans?account=<email>`, or the Account box on its page); the User-Agent `photoApp/ios/<build>/<env>` tells the ingest the build and whether it was a sandbox or production one (`?env=`); it does hold each photo's face and body measurements (`scoreInputs`) and capture time, so treat it as personal data. |
 
 The console shows errors only: a missing model file, the page not loading,
 a photo that could not be read or served, the results store not saving. One

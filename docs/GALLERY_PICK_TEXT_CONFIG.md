@@ -332,6 +332,8 @@ its `of` come from the scan and stay as they are; an empty piece leaves no extra
 | `scanningSubHeadingTitle` | Picking opens once the search is done. |
 | `scanningStatusText` | Still looking for more photos of you… |
 | `scanningStatusPostText` | (empty) |
+| `scanningFinishingText` | Checking the photos found… (replaces the count once every photo is counted and the scan is still finishing) |
+| `scanningPreparingText` | Preparing your photo library… (replaces the count line before the first photo is counted) |
 | `limitReachedText` | That's as many photos as we can take. |
 | `picksChoosingTitle` | Picking for you… |
 | `picksTitle` | Picked for you |
@@ -624,6 +626,8 @@ sentence with your own. See §4.
         "scanningSubHeadingTitle": "Picking opens once the search is done.",
         "scanningStatusText": "Still looking for more photos of you…",
         "scanningStatusPostText": "",
+        "scanningFinishingText": "Checking the photos found…",
+        "scanningPreparingText": "Preparing your photo library…",
         "limitReachedText": "That's as many photos as we can take.",
         "picksChoosingTitle": "Picking for you…",
         "picksTitle": "Picked for you",

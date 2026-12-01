@@ -74,6 +74,9 @@ struct BodyScore {
     /// outline and sharpness readings come out the same for the same photo. Off: read at the render.
     static let fixedScaleEnabled = true
     static let fixedTorsoPixels: Double = 400
+    /// The largest the enlarged photo may be, in megapixels. Only a person tiny in the frame or a pose read with its
+    /// joints bunched reaches it; without it such a photo is blown up many times over (one read 49 MP on a phone).
+    static let fixedScaleMaxMegapixels: Double = 24
     /// Pixels sampled either side of the body's edge for the outline contrast. 3 reads the edge itself;
     /// wider reads a band, which moves less when the mask edge shifts by a pixel.
     static let outlineBand = 8
@@ -126,7 +129,8 @@ struct BodyScore {
         if Self.fixedScaleEnabled, let neck = try? body.recognizedPoint(.neck), let root = try? body.recognizedPoint(.root),
            neck.confidence >= 0.1, root.confidence >= 0.1 {
             let torso = Double(hypot((neck.location.x - root.location.x) * CGFloat(upright.width), (neck.location.y - root.location.y) * CGFloat(upright.height)))
-            let s = torso > 1 ? Self.fixedTorsoPixels / torso : 1
+            let fit = (Self.fixedScaleMaxMegapixels * 1_000_000 / Double(upright.width * upright.height)).squareRoot()
+            let s = torso > 1 ? min(fit, Self.fixedTorsoPixels / torso) : 1
             if abs(s - 1) > 0.02, let scaled = Self.resampled(upright, by: s) { image = scaled; originalScale /= s }
         }
         let w = image.width, h = image.height
@@ -267,7 +271,24 @@ struct BodyScore {
         var torsoW = median(torsoRuns.map(\.width))
         if let m = torsoW, m < 0.15 * torsoLen { torsoW = nil }   // the centre line missed the body
         let impliedTorso = max(shoulderW ?? 0, hipW ?? 0, 0.45 * torsoLen)
-        let torsoRatio = torsoW.map { $0 / impliedTorso }
+        var torsoRatio = torsoW.map { $0 / impliedTorso }
+        // A true profile: the shoulders sit on one spot and the near arm lies over the torso, so the rows above
+        // stop at the arm and read nothing. The whole silhouette's width at those rows is the body's depth,
+        // read against a fitted body's depth instead — see `profileTorsoReadEnabled`.
+        var torsoDepth: Double?
+        if let lS, let rS, let lH, let rH {
+            let top = CGPoint(x: (lS.x + rS.x) / 2, y: (lS.y + rS.y) / 2), bot = CGPoint(x: (lH.x + rH.x) / 2, y: (lH.y + rH.y) / 2)
+            var whole: [Double] = []
+            for t in stride(from: 0.2, through: 0.85, by: 0.05) {
+                let c = lerp(top, bot, t)
+                if let s = run(y: Int(c.y), cx: Int(c.x), cutArms: false) { whole.append(s.width) }
+            }
+            if let m = median(whole), m >= 0.15 * torsoLen { torsoDepth = m / torsoLen }
+        }
+        // `profile` is true only when the depth read stands in for the width; else the usual read stays, arms included.
+        let profile = ViewController.profileTorsoReadEnabled && shoulderW != nil && shoulderW! / torsoLen < ViewController.profileShoulderSpread
+            && torsoDepth != nil && torsoDepth! <= ViewController.profileTorsoDepthMax
+        if profile, let torsoDepth { torsoRatio = torsoDepth / ViewController.profileTorsoDepth }
 
         // Legs: thigh and shin rows per leg, each run capped at the midline to the other leg.
         func legRuns(_ hip: CGPoint?, _ knee: CGPoint?, _ ankle: CGPoint?, other: (CGPoint?, CGPoint?, CGPoint?)) -> (thigh: Double?, shin: Double?, runs: [Run]) {
@@ -342,6 +363,8 @@ struct BodyScore {
             return Float(min(1, low.1 + Self.skinBonus * skin))
         }
         readings["torsoRatio"] = torsoRatio
+        readings["torsoDepth"] = torsoDepth
+        readings["profile"] = profile ? 1 : 0
         var torso = region("torso", fit: ramp(torsoRatio, Self.torsoFit), runs: torsoRuns)
         var legFits: [Double] = []
         for (th, sh, side) in [(legL.thigh, legL.shin, "L"), (legR.thigh, legR.shin, "R")] {
@@ -351,7 +374,8 @@ struct BodyScore {
         }
         var legs = region("legs", fit: mean(legFits), runs: legRuns)
         readings["armWidth"] = armWidths.min()
-        var arms = region("arms", fit: ramp(armWidths.min(), Self.armFit), runs: armRuns)
+        // In a profile the arm cross-sections run into the torso behind it; the arms take the torso's fit.
+        var arms = region("arms", fit: profile ? readings["torsoFit"] : ramp(armWidths.min(), Self.armFit), runs: armRuns)
 
         // Pose, from the joints — read here because furniture only counts as an
         // object when the shopper sits on it.
@@ -476,6 +500,11 @@ struct BodyScore {
         let footY = [lA, rA].compactMap { $0 }.map(\.y).max()
         var bodyPixels: Double?
         if let headTop, let footY { bodyPixels = Double(footY - headTop) * originalScale }
+        // A knee-length side has no ankle: the height is estimated from the knee — see `kneeLengthHeightShare`.
+        // Not when sitting, where the knee sits far from its standing place.
+        else if ViewController.kneeLengthSidesEnabled, !sitting, let headTop, let kneeY = [lK, rK].compactMap({ $0 }).map(\.y).max() {
+            bodyPixels = Double(kneeY - headTop) / ViewController.kneeLengthHeightShare * originalScale
+        }
         readings["sharpness"] = sharp; readings["bodyPx"] = bodyPixels
         var filter: String?
         if let bodyPixels, bodyPixels < Self.minBodyPixels { filter = "body under \(Int(Self.minBodyPixels)) px" }
@@ -495,8 +524,9 @@ struct BodyScore {
             }()
             let torsoUpright = !sitting && !lying && torsoTilt <= Self.leanLight && !armsCrossed && !armAcross
             readings["torsoUpright"] = torsoUpright ? 1 : 0
+            let legsRead = !(ViewController.looseGarmentSkipsProfiles && profile)
             let torsoLoose = torsoUpright && (readings["torsoFit"] ?? 1) <= ViewController.looseTorsoFit && (readings["objTorso"] ?? 0) < Self.objectBodyGate
-            let legsLoose = (readings["legsFit"] ?? 1) <= ViewController.looseLegsFit && (readings["objLegs"] ?? 0) < Self.objectBodyGate
+            let legsLoose = legsRead && (readings["legsFit"] ?? 1) <= ViewController.looseLegsFit && (readings["objLegs"] ?? 0) < Self.objectBodyGate
                 && !sitting && !lying && torsoTilt <= Self.leanHeavy && !legsCrossed
             let why = caps?.loose.map { "loose garment: \($0)" }
                 ?? (torsoLoose ? String(format: "loose garment: torso fit %.2f", readings["torsoFit"] ?? 0)

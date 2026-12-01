@@ -22,9 +22,140 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ## [Unreleased]
 
-## [1.3.23] — 2026-11-20
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`GalleryPhotos.swift`, `BodyScore.swift`, `FaceVision.swift` and
+`LibraryScan.swift` (and the Kotlin files of the same names); the page works with
+the 1.3.20 controller too, without the new reads.
 
 ### Changed
+
+- **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
+  the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
+  0.75, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,
+  `sessionRescueOutfitDeltaE` 20). A 90° profile often reads 0.60–0.75 against the selfie,
+  just over the cut of 0.60, and was dropped. Such a side, fully scored and clean, now joins
+  the matches at the end of the scan when a match at 0.50 or under was taken within two
+  minutes of it in the same clothes (torso colour within 20 ΔE; a selfie anchor has no torso
+  read, so identity and time alone decide there). It is sent with the held-back matches, with
+  its real distance, so nothing on screen moves during the scan; the report's trail marks it
+  `matched` with `rescuedBy` and the summary counts `sessionRescued`. Photos with other people,
+  not head to toe, blurred, loose or otherwise gated never qualify. Verified on a staged
+  selfie + profile pair: the side went from no match to Tier B, usable. Controller update:
+  yes, `GallerySettings.swift`, `FaceVision.swift`, `LibraryScan.swift`.
+- **Controller (iOS, Android and web hosts): the loose-garment legs check is skipped on a
+  profile** (`looseGarmentSkipsProfiles`). Seen side-on the legs stack, so the leg outline
+  reads wide for the joints even in fitted trousers and a profile in trousers was dropped as
+  "loose garment: legs fit 0.40". The torso check, read by depth on a profile, and the garment
+  labels still apply. On the 237 labelled photos no verdict changes. Controller update: yes,
+  `GallerySettings.swift`, `BodyScore.swift`.
+- **Controller (iOS, Android and web hosts): a side cut at the knee is allowed**
+  (`kneeLengthSidesEnabled`, `kneeLengthKnees` 2, `kneeLengthHeightShare` 0.73). A
+  photo with the head and both knees in frame, no ankle, and the shoulders turned to a
+  side now passes the head-to-toe gate as a knee-length side, scored with the shin
+  reading missing and its height estimated from the knee, and sent with `kneeUp: true`.
+  The page already ranks a `kneeUp` photo after every head-to-toe one and picks it only
+  when no head-to-toe side is left for the slot. Fronts and three-quarters still need
+  the ankle. Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`,
+  `BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift` (and the Kotlin files of
+  the same names).
+- **Controller (iOS sample): a true profile reads its torso from the body's depth**
+  (`profileTorsoReadEnabled`, `profileShoulderSpread` 0.20, `profileTorsoDepth`
+  0.46, `profileTorsoDepthMax` 0.90). A 90° side photo has its shoulders on one
+  spot and the near arm over the torso, so the torso rows stopped at the arm,
+  read nothing, and the photo got no tier (`torsoUnreadNoTier`) and could never be
+  picked. Now the rows run through the whole silhouette and the depth is read
+  against a fitted body's, on the usual torso curve; the arms, which lie over the
+  torso, take its fit. On the ten labelled sets this changes five verdicts, all
+  toward the backend's: two fitted profiles become Tier A, two loose ones are
+  dropped as loose garment and one more falls to Tier B. Controller update: yes,
+  `BodyScore.swift` and `GallerySettings.swift`; mirrored to the Android sample
+  (`BodyScore.kt`, `GallerySettings.kt`) and to the browser host's `bodyScore.ts`
+  on the `web/gallerypick` branch.
+- **Page: a true side before a three-quarter for the side slots** (switch
+  `PRESELECT_TRUE_SIDE_FIRST`). The pre-selection now fills a side slot with a true
+  side whenever one is available, and applies the different-session rule among the
+  true sides; a three-quarter is chosen only when no true side is left. Before, the
+  session rule could hand the second slot to a three-quarter from another day while a
+  Tier A true side from the first pick's session stayed in the grid, and the locked
+  picks then kept the shopper from swapping it in. Controller update: no.
+
+## [1.3.20] — 2026-11-25
+
+**Page and controller.** The controller update replaces `SwanEnvironment.swift`,
+`ScanReport.swift` and `BodyScore.swift` (and the Kotlin files of the same names).
+
+### Changed
+
+- **Controller (iOS and Android samples): production builds now post the scan
+  report too.** Both environments post to the one ingest; the report's
+  User-Agent product token gains the environment as its last segment,
+  `photoApp/ios/<build>/<env>` and `photoApp/android/<build>/<env>` (`sandbox`
+  or `production`), and the telemetry page lists it as `Env` and filters by it
+  (`?env=`). Reports from earlier builds count as sandbox. The ingest key now
+  ships in production builds as well; return nil (iOS) or null (Android) from
+  `SwanEnvironment` to turn reports off for a build. Controller update: yes,
+  `SwanEnvironment.swift` and `ScanReport.swift` (and `.kt`).
+
+### Fixed
+
+- **Body score: a body could be blown up many times over.** The fixed-scale
+  reading enlarges the photo until the torso is 400 px, with no upper limit, so
+  a person tiny in the frame or a pose read with its joints bunched made one
+  photo 49 MP (about 390 MB at once on a Samsung) and risked an out-of-memory
+  crash. The enlarged photo is now capped at 24 MP (`fixedScaleMaxMegapixels` in
+  `BodyScore.swift` and `BodyScore.kt`); on 1,021 labelled photos no score, tier
+  or verdict changes. Android also copies only the body area into memory
+  (`fixedScaleBodyOnly`), with the same readings on 381 bodies.
+
+- **Page: the top-up camera looked zoomed on Android.** The photo screens ask
+  the camera for upright 3:4 (1440×1920); Android reads the two sides the other
+  way round and answers with a landscape 1920×1440 stream, which the portrait
+  preview then crops to its middle, and the shot came out landscape. When the
+  stream comes back landscape the page now asks again with the sides swapped,
+  which gives the upright stream. Behind `CAMERA_PORTRAIT_RETRY`. The selfie
+  screen (square) and iOS were unaffected. Controller update: no.
+
+## [1.3.19] — 2026-11-20
+
+**Page and controller.** The controller update replaces `LibraryScan.swift`,
+`FaceVision.swift`, `BodyScore.swift`, `GallerySettings.swift`,
+`ScanReport.swift` and `ViewController.swift` in `native-samples/`.
+
+### Added
+
+- **A camera shot must be the shopper.** The controller compares the face in
+  a top-up photo with the selfie at the scan's match cut and refuses a stranger
+  as unusable, with the notice "not the person in the selfie". Behind
+  `captureIdentityCheck` in `GallerySettings.swift`; the Android sample does
+  the same.
+
+- **Page: knows which platform hosts it.** `config.platform` (`"ios"` or
+  `"android"`) names the host; without it the page reads the bridge the host
+  exposed (`webkit.messageHandlers.swanBridge` is iOS, `window.swanBridge` is
+  Android), then the user agent, and assumes iOS. The result is logged once as
+  `[swan/gallery] platform android (config)`. An existing iOS host needs no
+  change.
+- **Page: the platform goes to the Muse and to analytics.** The build request's
+  `requestSource` is the detected platform (`android` on an Android host; it was
+  always `ios`), and every gallery event carries a `platform` field.
+- **Page: Android permission guides.** Behind `PLATFORM_GUIDES`. On an Android
+  host the photo-access and camera-blocked pages use Android's words and
+  Settings path ("Open Settings › Apps › {appName} › Permissions", "Photos and
+  videos", "Allow all"), draw the Android permission screens, and show both
+  "Open Settings" and "Try again", since Android does not restart the app
+  after a permission change. Overridable per page through
+  `content.galleryPick.libraryBlockedPage` / `cameraBlockedPage`
+  (GALLERY_PICK_TEXT_CONFIG.md). iOS pages are unchanged.
+- **Page: `config.photoScheme`.** The URL scheme the host serves thumbnails on
+  (`<scheme>://thumb?id=…`), for a host that cannot register `swan-photo`.
+  Defaults to `swan-photo`; iOS hosts send nothing.
+
+### Changed
+
+- **Mobile:** the options row (selfie, front, side bars) shows from the moment
+  the scan starts, with empty bars, not from the first match. A shopper whose
+  first match takes a while, as with an all-iCloud library, sees the same screen
+  as everyone else.
 
 - **Controller (sample):** the body score reads the person mask and the outline
   with the body at a fixed scale (torso 400 px) and the outline contrast over an
@@ -50,58 +181,6 @@ onwards; those entries are kept for reference and need nothing on your side.
   any pre-selected body (`PRESELECT_BODY_B_FALLBACK`). The pre-select floor
   follows the controller's Tier A line, now 0.60. Controller update: yes, the
   sample's `fullLengthTierALine` is 0.60.
-
-### Fixed
-
-- **Mobile:** the photo top-up camera asks for an upright 3:4 frame by width and
-  height (1440 by 1920), not by height alone: a square crops the head and feet,
-  and Android returned a square when only the height was asked. The selfie
-  camera stays square. <!-- reconstructed from the useCameraStream.ts diff on 20 Nov; check wording -->
-- **The grid no longer goes blank while the scan runs.** Fronts and sides stay
-  hidden until they are picked, so a scan whose first matches were bodies
-  showed a white grid over the progress line. The grid now draws skeleton
-  tiles until the first visible photo arrives (`SCAN_EMPTY_GRID_SKELETON`).
-
-## [1.3.22] — 2026-11-19
-
-**Page and controller.** The controller update replaces `LibraryScan.swift`,
-`FaceVision.swift`, `BodyScore.swift`, `GallerySettings.swift`,
-`ScanReport.swift` and `ViewController.swift` in `native-samples/`.
-
-### Fixed
-
-- **A camera selfie no longer sits in a padded tile.** The selfie stream is
-  square and grid tiles are 3:4, so a camera selfie showed grey bands above and
-  below. Camera-shot tiles now fill the tile (`is-capture`, display only); the
-  photo sent to the Muse is unchanged, and library photos still show whole.
-- **The loose-garment gate ignores the pose.** The torso rule now fires only
-  when the shopper stands upright with the arms clear of the chest: not sitting,
-  lying, leaning over 12°, arms crossed, or a wrist or elbow across the torso.
-  The legs rule gets the same guard at the 25° lean line, so a slightly tilted
-  person in a full skirt is still caught. Bending over a drawer, crouching,
-  sitting on a sofa or posing with raised arms used to read as a loose outfit;
-  on a labelled set of 784 photos, loose went from 103 to 34, and every photo
-  that stopped being loose was a pose, not clothing. `scoreInputs` gains
-  `torsoUpright`. No threshold changed.
-- **The search screen's count is visible on a phone.** "Looking through your
-  photos… 128 of 521" and its bar sat under nine placeholder tiles, below the
-  fold on most phones. They are pinned in the footer now, where the picker
-  shows the same count, so the two screens agree.
-- **No countdown for the selfie on the no-match camera.** The screen shown
-  when the scan finds nothing counted down by camera alone, so the selfie at
-  the end of the sequence got the 6 s timer meant for full-length shots. It now
-  follows the top-up rule: front and side count down on the front camera,
-  a selfie and any rear-camera shot are taken at once.
-
-### Added
-
-- **A camera shot must be the shopper.** The controller compares the face in
-  a top-up photo with the selfie at the scan's match cut and refuses a stranger
-  as unusable, with the notice "not the person in the selfie". Behind
-  `captureIdentityCheck` in `GallerySettings.swift`; the Android sample does
-  the same.
-
-### Changed
 
 - **More full-length photos are pre-selected.** Tier A for a front or side
   starts at 0.55 (was 0.70) and the page's pre-select floor follows. Head to
@@ -203,28 +282,49 @@ onwards; those entries are kept for reference and need nothing on your side.
   are now taken in the order the marker row shows: the selfie, then the two
   fronts, then the two sides. Before, the selfie came last.
 
-### Added
+### Fixed
 
-- **Page: knows which platform hosts it.** `config.platform` (`"ios"` or
-  `"android"`) names the host; without it the page reads the bridge the host
-  exposed (`webkit.messageHandlers.swanBridge` is iOS, `window.swanBridge` is
-  Android), then the user agent, and assumes iOS. The result is logged once as
-  `[swan/gallery] platform android (config)`. An existing iOS host needs no
-  change.
-- **Page: the platform goes to the Muse and to analytics.** The build request's
-  `requestSource` is the detected platform (`android` on an Android host; it was
-  always `ios`), and every gallery event carries a `platform` field.
-- **Page: Android permission guides.** Behind `PLATFORM_GUIDES`. On an Android
-  host the photo-access and camera-blocked pages use Android's words and
-  Settings path ("Open Settings › Apps › {appName} › Permissions", "Photos and
-  videos", "Allow all"), draw the Android permission screens, and show both
-  "Open Settings" and "Try again", since Android does not restart the app
-  after a permission change. Overridable per page through
-  `content.galleryPick.libraryBlockedPage` / `cameraBlockedPage`
-  (GALLERY_PICK_TEXT_CONFIG.md). iOS pages are unchanged.
-- **Page: `config.photoScheme`.** The URL scheme the host serves thumbnails on
-  (`<scheme>://thumb?id=…`), for a host that cannot register `swan-photo`.
-  Defaults to `swan-photo`; iOS hosts send nothing.
+- **Mobile:** the progress bar no longer sits full under "Still looking…" at the
+  end of a scan. Once every photo is counted (`205 of 205`) and the host is still
+  running its end-of-scan checks, the line reads "Checking the photos found…"
+  and the bar sweeps until scan complete (`SCAN_FINISHING_LINE`). New text key
+  `pickerPage.scanningFinishingText`. Controller update: no.
+- **Mobile:** right after the camera, before the first photo is counted, the
+  progress line reads "Preparing your photo library…" instead of "Still looking
+  for more photos of you…" with no count. New text key
+  `pickerPage.scanningPreparingText`. Controller update: no.
+
+- **Mobile:** the photo top-up camera asks for an upright 3:4 frame by width and
+  height (1440 by 1920), not by height alone: a square crops the head and feet,
+  and Android returned a square when only the height was asked. The selfie
+  camera stays square. <!-- reconstructed from the useCameraStream.ts diff on 20 Nov; check wording -->
+- **The grid no longer goes blank while the scan runs.** Fronts and sides stay
+  hidden until they are picked, so a scan whose first matches were bodies
+  showed a white grid over the progress line. The grid now draws skeleton
+  tiles until the first visible photo arrives (`SCAN_EMPTY_GRID_SKELETON`).
+
+- **A camera selfie no longer sits in a padded tile.** The selfie stream is
+  square and grid tiles are 3:4, so a camera selfie showed grey bands above and
+  below. Camera-shot tiles now fill the tile (`is-capture`, display only); the
+  photo sent to the Muse is unchanged, and library photos still show whole.
+- **The loose-garment gate ignores the pose.** The torso rule now fires only
+  when the shopper stands upright with the arms clear of the chest: not sitting,
+  lying, leaning over 12°, arms crossed, or a wrist or elbow across the torso.
+  The legs rule gets the same guard at the 25° lean line, so a slightly tilted
+  person in a full skirt is still caught. Bending over a drawer, crouching,
+  sitting on a sofa or posing with raised arms used to read as a loose outfit;
+  on a labelled set of 784 photos, loose went from 103 to 34, and every photo
+  that stopped being loose was a pose, not clothing. `scoreInputs` gains
+  `torsoUpright`. No threshold changed.
+- **The search screen's count is visible on a phone.** "Looking through your
+  photos… 128 of 521" and its bar sat under nine placeholder tiles, below the
+  fold on most phones. They are pinned in the footer now, where the picker
+  shows the same count, so the two screens agree.
+- **No countdown for the selfie on the no-match camera.** The screen shown
+  when the scan finds nothing counted down by camera alone, so the selfie at
+  the end of the sequence got the 6 s timer meant for full-length shots. It now
+  follows the top-up rule: front and side count down on the front camera,
+  a selfie and any rear-camera shot are taken at once.
 
 ---
 

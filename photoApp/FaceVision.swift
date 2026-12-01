@@ -636,7 +636,9 @@ extension ViewController {
         // Matches only — the rest never reach the grid, so their score is never
         // read. On the scan's render and its handler, not the larger crop.
         var museScore: MuseScore?
-        if (scored.min() ?? 1) < Self.matchThreshold {
+        // A side just past the cut is scored too, for the session rescue at the end of the scan — see `sessionRescueEnabled`.
+        let bestNow = scored.min() ?? 1
+        if bestNow < Self.matchThreshold || (Self.sessionRescueEnabled && type == .side && bestNow < Self.sessionRescueMaxDistance) {
             museScore = timed("score") {
                 let context = museContext(face: faces[0], in: cgImage, handler: handler, readCover: Self.coverReadEnabled && type == .selfie)
                 // The selfie gates' inputs (see `selfieGatesV2`). Camera data is read
@@ -693,7 +695,7 @@ extension ViewController {
     static func bodyTrace(_ body: BodyCheck) -> [String: Any] {
         func r(_ v: CGFloat) -> Double { (Double(v) * 1000).rounded() / 1000 }
         return ["headSeen": body.headSeen, "lowerJoints": body.lowerJoints, "ankles": body.ankles, "span": r(body.span),
-                "footRoom": r(body.footRoom), "people": body.people, "headToToe": body.isHeadToToe,
+                "footRoom": r(body.footRoom), "people": body.people, "headToToe": body.isHeadToToe, "kneeLength": body.isKneeLengthSide,
                 "shoulderSpread": (body.shoulderSpread.map(r) as Any?) ?? NSNull(),
                 "needs": ["ankles": minAnkles, "span": body.ankles >= 2 ? minBodySpanBothAnkles : minBodySpan,
                           "footRoom": r(minFootRoom * body.span)]]

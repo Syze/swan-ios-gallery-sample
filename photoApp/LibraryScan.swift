@@ -49,6 +49,10 @@ final class LibraryScan {
     // how many fell within 0.1 of the cut-off.
     private var closestNoMatch: Float?
     private var nearMisses = 0
+    /// Sides just past the cut with a full score, for the session rescue — see `sessionRescueEnabled`.
+    private struct RescueCandidate { let asset: PHAsset; let distance: Float; let type: PhotoType; let body: BodyCheck; let museScore: MuseScore }
+    private var rescueCandidates: [RescueCandidate] = []
+    private var sessionRescued = 0
     private var groupSkipped = 0
     private var tooSmall = 0
     private var notFullBody = 0
@@ -251,12 +255,14 @@ final class LibraryScan {
     }
 
     /// One `onGalleryMatchFound` payload: the match itself, then its score and score fields when it has them.
-    private static func matchPayload(id: String, type: PhotoType, isFullBody: Bool, distance: Float, dupGroup: String,
+    private static func matchPayload(id: String, type: PhotoType, isFullBody: Bool, kneeUp: Bool = false, distance: Float, dupGroup: String,
                                      rescored: Bool = false, done: Int, total: Int,
                                      score: Float?, fields: [String: Any]?) -> [String: Any] {
         var payload: [String: Any] = ["assetId": id,
                                       "type": type.rawValue,
                                       "isFullBody": isFullBody,
+                                      // A knee-length side; the page picks it only when no head-to-toe photo is left.
+                                      "kneeUp": kneeUp,
                                       // Lower is closer; the page falls back to
                                       // it when no score is sent.
                                       "distance": distance,
@@ -424,6 +430,11 @@ final class LibraryScan {
                 if controller?.lastEarlyNoMatch == true { earlyNoMatch += 1 }
                 if let closest = closestNoMatch, closest <= distance {} else { closestNoMatch = distance }
                 if distance - ViewController.matchThreshold <= 0.1 { nearMisses += 1 }
+                // Kept for the session rescue: a clean, scored side just past the cut.
+                if ViewController.sessionRescueEnabled, type == .side, distance < ViewController.sessionRescueMaxDistance,
+                   let museScore, museScore.filter == nil, museScore.demoted != true, controller?.isSensitiveContent(image) != true {
+                    rescueCandidates.append(RescueCandidate(asset: asset, distance: distance, type: type, body: body, museScore: museScore))
+                }
             } else if controller?.isSensitiveContent(image) == true {
                 sensitiveSkipped += 1
                 note(asset, "sensitive")
@@ -484,7 +495,7 @@ final class LibraryScan {
                     heldIds.append(asset.localIdentifier)
                 } else {
                     sendOnMain(["type": "onGalleryMatchFound",
-                                "payload": Self.matchPayload(id: asset.localIdentifier, type: type, isFullBody: body.isHeadToToe,
+                                "payload": Self.matchPayload(id: asset.localIdentifier, type: type, isFullBody: body.isHeadToToe, kneeUp: body.kneeUp,
                                                              distance: distance, dupGroup: dupGroup, done: max(n, localDone) + cloudSettled, total: total + cloudQueued,
                                                              score: museScore?.value, fields: scoreFields)])
                 }
@@ -917,6 +928,39 @@ final class LibraryScan {
     /// The final list, the console summary and the last messages to the page: the
     /// rescored and held-back matches, then `onGalleryScanComplete`.
     private func finishScan(elapsed: TimeInterval, rate: Double, cloudWaited: TimeInterval) {
+        // Session rescue — see `sessionRescueEnabled`: a side just past the cut joins the matches
+        // when a sure match from the same minutes, in the same clothes, is among them. Sent with
+        // the held-back matches, so nothing on screen moves.
+        if ViewController.sessionRescueEnabled, !rescueCandidates.isEmpty {
+            var takenAt: [String: Date] = [:]
+            PHAsset.fetchAssets(withLocalIdentifiers: matchedIds, options: nil).enumerateObjects { asset, _, _ in
+                if let date = asset.creationDate { takenAt[asset.localIdentifier] = date }
+            }
+            for candidate in rescueCandidates {
+                let id = candidate.asset.localIdentifier
+                guard let when = candidate.asset.creationDate, !matchedIds.contains(id) else { continue }
+                let anchor = matchedIds.first { other in
+                    guard let score = matchScores[other], score.distance <= ViewController.sessionRescueAnchorDistance,
+                          let date = takenAt[other], abs(date.timeIntervalSince(when)) <= ViewController.sessionRescueWindowSeconds
+                    else { return false }
+                    return ViewController.sameOutfit(candidate.museScore.body?.outfit, anchor: score.breakdown?["outfit"] as? [String: [Double]])
+                }
+                guard let anchor else { continue }
+                if hiddenAtSizing(candidate.asset) { continue }
+                let why = "session rescue: face \(String(format: "%.2f", candidate.distance)) over the cut, a match within \(Int(ViewController.sessionRescueWindowSeconds)) s in the same outfit"
+                note(candidate.asset, "matched", ["rescuedBy": String(anchor.prefix(8)), "why": why])
+                matchedIds.append(id); heldIds.append(id)
+                let orderFields = ViewController.orderFields(asset: candidate.asset, type: candidate.type, score: candidate.museScore)
+                matchScores[id] = (candidate.distance, candidate.type, candidate.museScore.value, candidate.museScore.breakdown.merging(orderFields) { _, new in new })
+                dupGroups[id] = id
+                ScanAnalysisStore.store(ScanAnalysis(type: candidate.type, body: candidate.body), id: id)
+                found[candidate.type, default: 0] += 1
+                noMatch -= 1
+                sessionRescued += 1
+            }
+            rescueCandidates.removeAll()
+        }
+
         // The streamed order: newest first, iCloud matches after the local pass, then
         // the held-back matches, so nothing on screen moves when the scan ends.
         let heldSet = Set(heldIds)
@@ -945,6 +989,7 @@ final class LibraryScan {
             // matches, now that the cut is known (already rescored).
             func storedPayload(_ id: String, _ score: MatchScore, rescored: Bool) -> [String: Any] {
                 Self.matchPayload(id: id, type: score.type, isFullBody: ScanAnalysisStore.analysis(for: id)?.body.isHeadToToe ?? true,
+                                  kneeUp: ScanAnalysisStore.analysis(for: id)?.body.kneeUp ?? false,
                                   distance: score.distance, dupGroup: dupGroups[id] ?? id, rescored: rescored,
                                   done: total + cloudSettled, total: total + cloudQueued, score: score.score, fields: score.breakdown)
             }
@@ -1006,6 +1051,7 @@ final class LibraryScan {
         summary["closestNoMatch"] = closestNoMatch
         summary["nearMisses"] = nearMisses
         summary["gapCut"] = gapCut
+        summary["sessionRescued"] = sessionRescued
         summary["weakCut"] = weakCut
         summary["gapDropped"] = gapDropped.count
         summary["ownKept"] = ownKept.count

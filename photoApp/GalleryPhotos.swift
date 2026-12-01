@@ -57,8 +57,15 @@ struct BodyCheck {
             && footRoom >= ViewController.minFootRoom * span
     }
 
-    /// Enough of the body for the Muse: head to toe. Sent to the page as `isFullBody`.
-    var isHeadToToe: Bool { isHeadToAnkle }
+    /// A side cut at the knee: head, both knees, no ankle, shoulders turned — see `kneeLengthSidesEnabled`.
+    var isKneeLengthSide: Bool {
+        guard ViewController.kneeLengthSidesEnabled, let spread = shoulderSpread else { return false }
+        return headSeen && ankles < ViewController.minAnkles && knees >= ViewController.kneeLengthKnees && spread < ViewController.sideShoulderSpread
+    }
+    /// Enough of the body for the Muse: head to toe, or a side to the knee. Sent to the page as `isFullBody`.
+    var isHeadToToe: Bool { isHeadToAnkle || isKneeLengthSide }
+    /// A knee-length side, which the page picks only when no head-to-toe photo is left. Sent as `kneeUp`.
+    var kneeUp: Bool { !isHeadToAnkle && isKneeLengthSide }
 }
 
 /// Analyses produced during the scan, by asset id, so a tap is a lookup that agrees
@@ -636,6 +643,7 @@ extension ViewController {
             "captured": captured,
             "lowerBodyJoints": body.lowerJoints,
             "isFullBody": isFullBody,
+            "kneeUp": body.kneeUp,
             // The web refuses the photo on this — the only way a photo from the flow's
             // own camera, which never passes the scan gate, is held to the same rule.
             "otherPeople": body.hasOthers,
