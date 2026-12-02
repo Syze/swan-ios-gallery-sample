@@ -16,7 +16,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `GalleryScan.swift`, `LibraryScan.swift` | The library scan: the reference selfie, photo access, each photo, the iCloud pass, the end-of-scan checks, the results. |
 | `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. |
 | `MuseScore.swift` | Scores a matched photo for the Muse (the selfie score and its gates). |
-| `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`). |
+| `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`); a side passes under `sessionRescueMaxDistance` (`captureSideRescueEnabled`), and a shot with no face gets a second look at the head (`captureFaceRetryEnabled`). |
 | `Helpers.swift` | Small shared helpers. |
 | `SwanEnvironment.swift` | The values that differ between a sandbox and a production build: page URL, session URL, key, scan report. |
 | `ScanReport.swift` | Posts a JSON report of each scan to Swan's scan ingest; `SwanEnvironment` turns it off. |
@@ -25,6 +25,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `FaceCover.swift` | Reads what covers a selfie's face (hairline band, jaw band, face oval) from a face crop. |
 | `BodyScore.swift` | Scores a front or side photo on the body: how well the clothes show the shape of the torso, legs and arms, the pose, the sharpness, and the outfit colour. |
 | `BodyObjects.swift` | Finds bags, umbrellas, bicycles and furniture that may cover the body. |
+| `GroupCrop.swift` | Crops a photo with other people in it to the shopper, the others painted out, so it can be scored as a photo of one person. |
 | `ScanStore.swift` | Keeps what the scan learned about each photo between scans, on the phone only. |
 | `FaceModels/FaceRecognitionSFace.mlpackage` | The face recognition model, 9.3 MB, Core ML format. |
 | `FaceModels/face_landmarker.task` | The expression model, 3.7 MB. |
@@ -74,8 +75,13 @@ Every step of finding and filtering photos is on the device:
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or
    an animal beside the shopper (`animalBesideDrops`),
-   faces too small, and photos that are not head to toe are dropped here. One
-   exception: a side cut at the knee (head, both knees, no ankle, shoulders
+   faces too small, and photos that are not head to toe are dropped here. Two
+   exceptions. A photo with other people in it, where exactly one of up to four faces is
+   the shopper's, is cropped to the shopper with the others painted out (`groupCropEnabled`,
+   `GroupCrop.swift`) and the crop goes through the same gates and scores as a photo of one
+   person; the full photo is what the page shows and uploads. Vision's masks give the
+   shopper's outline; a mask holding two faces, no body on the face, or someone else over the
+   torso or legs (`groupCropCoveredLine`) leaves the photo out as before. And a side cut at the knee (head, both knees, no ankle, shoulders
    turned) passes as a knee-length side and is sent with `kneeUp: true`, which
    the page picks only when no head-to-toe side is left (`kneeLengthSidesEnabled`);
    fronts and three-quarters must be head to toe. Each remaining photo is sorted by shape: a selfie is

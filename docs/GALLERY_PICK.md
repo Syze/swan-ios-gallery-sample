@@ -1153,6 +1153,24 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### 1.3.26 — 2 December 2026
+
+**Controller:** update recommended. A side photo whose
+face reads just over the match line is kept when a sure match from the same
+two minutes, in the same clothes, is in the scan (session rescue), and a
+profile in fitted trousers is no longer dropped as a loose garment (the legs
+check is skipped side-on). A side taken with the flow's camera is accepted as
+the shopper up to a face distance of 0.80, since the selfie is minutes old and
+from the same hands, and a camera shot with no face found gets a second look at
+the head before it is refused. Older controllers keep working with this page.
+
+**Flow**
+
+- A camera shot the host or the page refuses no longer counts toward the
+  twelve-shot limit, and the host drops its bytes at once; only accepted shots
+  are stored and counted. Switch `TOPUP_COUNT_ACCEPTED_ONLY` (page) and
+  `captureKeepsAcceptedOnly` (controller).
+
 ### 1.3.21 — 1 December 2026
 
 **Controller:** update recommended. Two new reads on the full-length photos:

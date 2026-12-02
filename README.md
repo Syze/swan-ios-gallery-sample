@@ -66,6 +66,7 @@ values in `SwanEnvironment.swift` are filled in.
 | `photoApp/FaceCover.swift` | Reads what covers a selfie's face, with MediaPipe. |
 | `photoApp/BodyScore.swift` | Scores a front or side photo on the body. |
 | `photoApp/BodyObjects.swift` | Finds bags, umbrellas, bicycles and furniture over the body, with MediaPipe. |
+| `photoApp/GroupCrop.swift` | Crops a photo with other people in it to the shopper, the others painted out. |
 | `photoApp/ScanStore.swift` | Keeps what the scan learned about each photo between scans, on the phone only. |
 | `photoApp/FaceModels/` | The four models: the face matcher (Core ML package), `face_landmarker.task`, `selfie_multiclass_256x256.tflite` and `efficientdet_lite0.tflite`. Keep the package folder intact. |
 | `photoApp/PrivacyInfo.xcprivacy` | Privacy manifest for the system APIs used. |

@@ -32,6 +32,30 @@ extension ViewController {
     /// A camera shot must be the shopper in the selfie, at the scan's cut; the page shows `captureNotShopperWhy`.
     static let captureIdentityCheck = true
     static let captureNotShopperWhy = "not the person in the selfie"
+    /// The notice for a camera side the face read cannot place but reads under `captureSideStrangerDistance`: most
+    /// often the shopper at a full 90°, where half the face is hidden and the rest is 80 px wide; a 70–80° turn, one
+    /// eye toward the camera, reads fine. At or over that distance the face is someone else's and
+    /// `captureNotShopperWhy` is shown. On the labelled sets the shopper's own 90° sides sit under about 0.90 and
+    /// other people's mostly over it. The page shows the text as "That one won't work — {why}. Try again."
+    static let captureSideFaceWhy = "we couldn’t match this face to your selfie, turn your eyes a little toward the camera"
+    static let captureSideStrangerDistance: Float = 0.95
+    /// On, a camera shot typed as a side by its shoulders passes the identity check under `sessionRescueMaxDistance`
+    /// instead of the scan's cut: a profile reads 0.60–0.78 against the selfie even for the shopper, and the selfie
+    /// was taken in this same flow, by the same hands, minutes before. Fronts and selfies keep the cut. Off: the cut
+    /// for every shot.
+    static let captureSideRescueEnabled = true
+    /// On, a camera shot Vision finds no face in is tried once more on a crop of the head, placed by the body pose
+    /// (a nose and an eye seen; a back view has none): a profile's face is about 100 px on the shot and Vision misses
+    /// it there, but finds it on the head alone, enlarged to `captureFaceRetryPixels`. The crop is
+    /// `captureFaceRetryHeads` heads wide. The face found there goes through the identity check and the gates like
+    /// any other; no face on the crop still refuses the shot. Off: a shot with no face is refused.
+    static let captureFaceRetryEnabled = true
+    static let captureFaceRetryHeads: CGFloat = 2.5
+    static let captureFaceRetryPixels: CGFloat = 1000
+    /// On, a camera shot the page will not take (refused here, or untyped, not head to toe, or with someone else in
+    /// it) leaves the capture and analysis stores at once, so only accepted shots hold the store's slots and the
+    /// page's count. Off: a refused shot stays in the store until the flow resets.
+    static let captureKeepsAcceptedOnly = true
 
     /// Match the face before running body pose (the most expensive request), so a
     /// face at or past `gapCutCeiling` skips pose. A small face, which the final
@@ -154,6 +178,32 @@ extension ViewController {
     /// An animal box must reach this share of the shopper's box height to count; smaller is in the distance.
     static let animalBesideRatio: CGFloat = 0.25
     static let animalConfidence: Float = 0.5
+
+    // MARK: - Other people in the photo: crop to the shopper
+
+    /// On, a photo the face gate would leave out for other people in it (a group, or someone the person detector
+    /// counted) gets one more try when exactly one face is the shopper's: Vision's per-person masks give the
+    /// shopper's outline, the crop is framed on the shopper's joints and face (`GroupCrop.swift`), the others are
+    /// painted flat grey, and the crop goes through the usual gates and scores as a photo of one person. The full
+    /// photo is what the page shows and uploads; only the numbers come from the crop. Off: left out as before.
+    static let groupCropEnabled = true
+    /// More faces than this stay a group untried: Vision separates at most four people, and in a larger crowd
+    /// one mask always holds two.
+    static let groupCropMaxFaces = 4
+    /// Space around the shopper's joints and face, as a share of their box, before the crop is widened toward 3:4.
+    static let groupCropMargin: CGFloat = 0.12
+    /// A torso band (shoulders to hips) or leg band (hips to feet) with more than this share of someone else's
+    /// pixels is covered: the photo is left out, since the body score would read the other person.
+    static let groupCropCoveredLine: Double = 0.15
+    /// On, the crop skips the other-people count: a painted-out silhouette can still be counted as a person.
+    static let groupCropSkipsPeopleGate = true
+    /// Several faces under the cut (a relative who reads near the selfie): the closest is still taken as the
+    /// shopper when the next face is at least this much further away. Closer than that, nobody is cropped.
+    static let groupCropClosestGap: Float = 0.15
+    /// A crop with legs but no ankle is cut once more from the larger copy, at this many times the scan
+    /// render's long side, as the whole-photo retry does — see `requireFullBody`. 1 turns the retry off: in
+    /// group photos the missing ankle is out of frame or behind someone, and the larger copy found none.
+    static let groupCropRetryTimes: CGFloat = 1
 
     /// How far (degrees) the reference selfie's head may be turned before a retake is
     /// asked for. Same limits as the library's flat-face rule in `MuseScore`.
@@ -459,7 +509,10 @@ extension ViewController {
     /// same session as a front it can. A selfie anchor carries no outfit read, so identity and time alone decide
     /// there. The photo is sent at the end of the scan with its real distance. Off: the face line alone decides.
     static let sessionRescueEnabled = true
-    static let sessionRescueMaxDistance: Float = 0.75
+    /// 0.80 since 2 Dec 2026 (0.75 before): a 90° profile taken in the flow read 0.76 on the head crop. On the labelled
+    /// sets a person's own sides pass at 79% (72% at 0.75) and other people's at 15% (6%); the scan's anchor rule and
+    /// the camera's own session bound the latter.
+    static let sessionRescueMaxDistance: Float = 0.80
     static let sessionRescueAnchorDistance: Float = 0.50
     static let sessionRescueWindowSeconds: TimeInterval = 120
     static let sessionRescueOutfitDeltaE: Double = 20

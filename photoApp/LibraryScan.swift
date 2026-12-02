@@ -54,6 +54,8 @@ final class LibraryScan {
     private var rescueCandidates: [RescueCandidate] = []
     private var sessionRescued = 0
     private var groupSkipped = 0
+    // Scored from the shopper's crop — see `groupCropEnabled`.
+    private var groupRescued = 0
     private var tooSmall = 0
     private var notFullBody = 0
     private var otherPeople = 0
@@ -319,6 +321,10 @@ final class LibraryScan {
             let distances = store.distances(record, to: reference)
             guard let best = distances.min() else { return false }
             // Several faces: every one must be the shopper, as in `matchPerson`.
+            // With the crop on, exactly one of up to `groupCropMaxFaces` faces under the cut
+            // loads the photo for the crop route instead — see `groupCropEnabled`.
+            if ViewController.groupCropEnabled, distances.count > 1, distances.count <= ViewController.groupCropMaxFaces,
+               ViewController.shopperFace(distances) != nil { return false }
             if distances.count > 1, distances.contains(where: { $0 >= ViewController.matchThreshold }) {
                 groupSkipped += 1
                 return decided()
@@ -363,10 +369,11 @@ final class LibraryScan {
         case .group(let faceCount):
             groupSkipped += 1
             noteExamined(asset, "group", ["why": "\(faceCount) faces and not all the shopper's"])
-            // Four or more faces, or a face that could not be embedded,
-            // is a group whoever the shopper is; two or three faces are
-            // a group only against this selfie, so their vectors are kept.
-            remember(asset, faceCount > ViewController.sameShopperFacesMax || (controller?.lastEmbeddings.isEmpty ?? true) ? .group : .candidate)
+            // More faces than the mirror and crop rules take, or a face that
+            // could not be embedded, is a group whoever the shopper is; fewer
+            // are a group only against this selfie, so their vectors are kept.
+            let facesTried = max(ViewController.sameShopperFacesMax, ViewController.groupCropEnabled ? ViewController.groupCropMaxFaces : 0)
+            remember(asset, faceCount > facesTried || (controller?.lastEmbeddings.isEmpty ?? true) ? .group : .candidate)
 
         case .faceTooSmall(let pixels):
             tooSmall += 1
@@ -452,6 +459,7 @@ final class LibraryScan {
             } else {
                 note(asset, "matched")
                 matchedIds.append(asset.localIdentifier)
+                if controller?.lastGroupCropped == true { groupRescued += 1 }
                 let orderFields = ViewController.orderFields(asset: asset, type: type, score: museScore)
                 let scoreFields = museScore.map { $0.breakdown.merging(orderFields) { _, new in new } }
                 matchScores[asset.localIdentifier] = (distance, type, museScore?.value, scoreFields)
@@ -1040,6 +1048,7 @@ final class LibraryScan {
         summary["localCopies"] = localCopies
         summary["noFace"] = noFace
         summary["group"] = groupSkipped
+        summary["groupRescued"] = groupRescued
         summary["sameShopper"] = sameShopper
         summary["otherPeople"] = otherPeople
         summary["animals"] = animals

@@ -20,19 +20,67 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.26] — 2026-12-02
 
 **Page and controller.** The controller update replaces `GallerySettings.swift`,
-`GalleryPhotos.swift`, `BodyScore.swift`, `FaceVision.swift` and
-`LibraryScan.swift` (and the Kotlin files of the same names); the page works with
-the 1.3.20 controller too, without the new reads.
+`BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift` and `GalleryPhotos.swift` (and the
+Kotlin files of the same names, plus `GalleryScan.kt`); the page works with the 1.3.21
+controller too.
 
 ### Changed
 
+- **Page and controller (iOS): only an accepted camera shot is stored and counted**
+  (`captureKeepsAcceptedOnly` in `GallerySettings.swift`, `TOPUP_COUNT_ACCEPTED_ONLY` on the
+  page). The host stores a shot's bytes before judging it and had no way to drop one, so a
+  refused shot (not the shopper, gated, untyped, not head to toe, someone else in it) kept one
+  of the twelve capture slots until the flow reset; after twelve refusals the host answered
+  "store-full" while the page still showed none taken. The page, for its part, counted a shot
+  it then refused itself. Now a refused shot leaves the host's capture and analysis stores at
+  once and the page's count, so the limit of twelve is the accepted shots. Notices are
+  unchanged. Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`.
+
+### Fixed
+
+- **Page: a tile's score badge, id, pick number or info button drew over the picker's notice.**
+  The notice sits in the pinned strip under the header, which stacked at 1; the badges stack at
+  1 and 2 and come later in the page, so they painted on top. The strip now stacks at 3.
+  Controller update: no.
+- **Controller (iOS and Android samples): a side taken with the flow's camera is accepted as
+  the shopper under 0.80, and a camera shot with no face gets a second look at the head**
+  (`captureSideRescueEnabled`, `captureFaceRetryEnabled`, `captureFaceRetryHeads` 2.5,
+  `captureFaceRetryPixels` 1000). Few libraries hold two sides, so most shoppers take theirs
+  with the flow's camera, and a profile reads 0.60–0.78 against the selfie even when it is the
+  shopper: the identity check from 1.3.19 refused it as "not the person in the selfie". A shot
+  typed as a side by its shoulders now passes under `sessionRescueMaxDistance`, since
+  the selfie was taken in this same flow, by the same hands, minutes before; fronts and selfies
+  keep the cut. A shot the face finder found no face in (a 90° profile, face about 100 px
+  wide) was refused untyped; now, when the body pose sees a nose and an eye, the head is
+  cropped from the shot, enlarged and searched again, and a face found there goes through the
+  identity check and the gates like any other. On 50 labelled sides with no face found, the
+  second look finds one on 22; the rest are back views or heads too small. No face on the
+  second look still refuses the shot. The same head crop is read when the face was found but
+  its vector lands over the cut: on a full-length shot the face is 60–90 px and its points
+  often collapse (eyes a few px apart), which throws the vector off; the enlarged crop holds
+  them, and the nearer distance counts. A shot whose face the landmark read misses is typed
+  by its shoulders instead of refused untyped. A refused shot logs both distances and the cut.
+  A camera side the face read still cannot place but reads under 0.95
+  (`captureSideStrangerDistance`), most often the shopper at a full 90° where half the face is
+  hidden and the rest is 80 px wide, is refused with "we couldn’t match this face to your
+  selfie, turn your eyes a little toward the camera" (`captureSideFaceWhy`); a 70–80° turn
+  reads fine. At 0.95 and over, or with no read, the notice stays "not the person in the
+  selfie", as for fronts: on the labelled sets the shopper's own 90° sides sit under about
+  0.90 and other people's mostly over it.
+  `sessionRescueMaxDistance` is 0.80 (was 0.75), for the scan's session rescue and the camera
+  side alike: a 90° profile taken in the flow read 0.76 on the head crop. On the labelled sets a
+  person's own sides pass at 79% (72% at 0.75) and other people's at 15% (6%); the scan's
+  anchor rule (a sure match within two minutes, same clothes) and the camera's own session
+  bound the latter. On Android a no-face shot used to be typed from the body
+  alone, with no identity check; it is now refused as on iOS. Controller update: yes,
+  `GallerySettings.swift`, `GalleryPhotos.swift` (and `GallerySettings.kt`, `GalleryScan.kt`).
 - **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
   the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
-  0.75, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,
-  `sessionRescueOutfitDeltaE` 20). A 90° profile often reads 0.60–0.75 against the selfie,
+  0.80, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,
+  `sessionRescueOutfitDeltaE` 20). A 90° profile often reads 0.60–0.78 against the selfie,
   just over the cut of 0.60, and was dropped. Such a side, fully scored and clean, now joins
   the matches at the end of the scan when a match at 0.50 or under was taken within two
   minutes of it in the same clothes (torso colour within 20 ΔE; a selfie anchor has no torso
@@ -48,6 +96,16 @@ the 1.3.20 controller too, without the new reads.
   "loose garment: legs fit 0.40". The torso check, read by depth on a profile, and the garment
   labels still apply. On the 237 labelled photos no verdict changes. Controller update: yes,
   `GallerySettings.swift`, `BodyScore.swift`.
+
+## [1.3.21] — 2026-12-01
+
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`GalleryPhotos.swift`, `BodyScore.swift`, `FaceVision.swift` and
+`LibraryScan.swift` (and the Kotlin files of the same names); the page works with
+the 1.3.20 controller too, without the two new reads.
+
+### Changed
+
 - **Controller (iOS, Android and web hosts): a side cut at the knee is allowed**
   (`kneeLengthSidesEnabled`, `kneeLengthKnees` 2, `kneeLengthHeightShare` 0.73). A
   photo with the head and both knees in frame, no ankle, and the shoulders turned to a

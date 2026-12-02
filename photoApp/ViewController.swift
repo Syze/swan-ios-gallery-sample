@@ -174,6 +174,11 @@ final class ViewController: UIViewController {
     var lastBodyRetry: Bool?
     /// The body pose the last `bodyCheck` kept, for `BodyScore`.
     var lastBodyObservation: VNHumanBodyPoseObservation?
+    /// Set while a group photo's crop is being scored: the original's pixels per render pixel, which the crop
+    /// keeps — see `groupCropEnabled`. Nil otherwise.
+    var groupCropScale: CGFloat?
+    /// True when the last photo was scored from its crop — see `groupCropEnabled`.
+    var lastGroupCropped = false
     /// Distance between the pupils of the widest face in the last photo, in the
     /// scan's pixels. Nil without face landmarks.
     var lastEyeSpacing: CGFloat?

@@ -14,7 +14,7 @@ final class ScanStore {
     static let enabled = true
 
     /// Bump when a rule changes the stored verdicts, so old records are ignored and rebuilt.
-    static let rulesVersion = 13
+    static let rulesVersion = 14
 
     /// Why a photo was judged. Nothing that depends on the selfie is stored.
     enum Verdict: String, Codable {
