@@ -174,6 +174,9 @@ final class ViewController: UIViewController {
     var lastBodyRetry: Bool?
     /// The body pose the last `bodyCheck` kept, for `BodyScore`.
     var lastBodyObservation: VNHumanBodyPoseObservation?
+    /// The scan's second look at the head on a photo with no face — see `scanFaceRetryEnabled`:
+    /// "tried" when it ran, "found" when it found a face. Nil when it did not run.
+    var lastScanFaceRetry: String?
     /// Set while a group photo's crop is being scored: the original's pixels per render pixel, which the crop
     /// keeps — see `groupCropEnabled`. Nil otherwise.
     var groupCropScale: CGFloat?

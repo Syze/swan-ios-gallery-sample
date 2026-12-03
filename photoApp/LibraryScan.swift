@@ -101,6 +101,10 @@ final class LibraryScan {
     private var cloudOnly = 0
     // Second head-to-toe checks at the larger render — see `lastBodyRetry`.
     private var bodyRetried = 0
+    /// The second look at the head on photos with no face — see `scanFaceRetryEnabled`.
+    private var faceRetried = 0
+    private var faceRetryFound = 0
+    private var faceRetryMatched = 0
     private var bodyRescued = 0
     // Mirror shots: more than one face, all the shopper's — see `sameShopperFacesMax`.
     private var sameShopper = 0
@@ -303,7 +307,11 @@ final class LibraryScan {
             return true
         }
         switch record.verdict {
-        case .noFace: noFace += 1; return decided()
+        case .noFace:
+            // From before the second look at the head existed: looked at once more — see `scanFaceRetryEnabled`.
+            if ViewController.scanFaceRetryEnabled { return false }
+            noFace += 1; return decided()
+        case .noFaceChecked: noFace += 1; return decided()
         case .group: groupSkipped += 1; return decided()
         case .faceTooSmall: tooSmall += 1; return decided()
         case .otherPeople: otherPeople += 1; return decided()
@@ -352,6 +360,10 @@ final class LibraryScan {
         if controller?.lastLoadLocalCopy == true { localCopies += 1 }
 
         guard let outcome = controller?.matchPerson(in: image, asset: asset) else { return }
+        if let retry = controller?.lastScanFaceRetry {
+            faceRetried += 1
+            if retry == "found" { faceRetryFound += 1 }
+        }
         if let copies = controller?.lastShopperFaces, copies > 1 {
             sameShopper += 1
         }
@@ -364,7 +376,8 @@ final class LibraryScan {
         case .noFace:
             noFace += 1
             noteExamined(asset, "noFace")
-            remember(asset, .noFace)
+            // With the second look on, the verdict says so, and is not looked at again.
+            remember(asset, ViewController.scanFaceRetryEnabled ? .noFaceChecked : .noFace)
 
         case .group(let faceCount):
             groupSkipped += 1
@@ -403,6 +416,7 @@ final class LibraryScan {
 
         case .scored(let distances, let body, let type, let museScore):
             let distance = distances.min()!
+            if controller?.lastScanFaceRetry == "found", distance < ViewController.matchThreshold { faceRetryMatched += 1 }
             noteExamined(asset, "scored", ["distance": twoPlaces(distance), "distances": distances.map { twoPlaces($0) },
                                            "type": type.rawValue, "cut": ViewController.matchThreshold,
                                            "earlyNoMatch": controller?.lastEarlyNoMatch ?? false,
@@ -1047,6 +1061,9 @@ final class LibraryScan {
         summary["stageMs"] = (controller?.stageMs ?? [:]).mapValues { Int($0) }
         summary["localCopies"] = localCopies
         summary["noFace"] = noFace
+        summary["faceRetried"] = faceRetried
+        summary["faceRetryFound"] = faceRetryFound
+        summary["faceRetryMatched"] = faceRetryMatched
         summary["group"] = groupSkipped
         summary["groupRescued"] = groupRescued
         summary["sameShopper"] = sameShopper

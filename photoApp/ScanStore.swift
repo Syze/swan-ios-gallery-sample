@@ -20,6 +20,9 @@ final class ScanStore {
     enum Verdict: String, Codable {
         /// Decided from the photo alone; the selfie plays no part.
         case noFace, group, faceTooSmall, otherPeople, animal, notFullBody, unusableFace, tooLarge, sensitive
+        /// No face on the render, and none on the head crop either — see `scanFaceRetryEnabled`.
+        /// A plain `noFace` is from before the second look existed, and gets it once.
+        case noFaceChecked
         /// iCloud-only photo whose thumbnail showed no selfie or standing person.
         /// Used only until the photo has a copy on the phone.
         case cloudThumbnail

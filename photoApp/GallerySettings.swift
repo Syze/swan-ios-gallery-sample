@@ -52,6 +52,16 @@ extension ViewController {
     static let captureFaceRetryEnabled = true
     static let captureFaceRetryHeads: CGFloat = 2.5
     static let captureFaceRetryPixels: CGFloat = 1000
+    /// On, a library photo Vision finds no face in gets the same second look at the head as a camera shot (the
+    /// crop and size above): a cheap person read first, and only when someone stands at least
+    /// `scanFaceRetryPersonHeight` of the frame tall does the body pose run (0.2: a person side-on reads 0.2–0.5 tall on the labelled sets; 0.5 lost a third of them); with a nose and an eye seen, the head
+    /// is cut from the largest copy on the phone, enlarged and searched again. A face found there reads from that
+    /// crop and goes through the match, the rescue band and the gates like any other; a photo passes on its face,
+    /// never on the body alone. No face on the crop is still "no face". The store remembers the second look
+    /// (`noFaceChecked`), so a "no face" from an earlier scan is looked at once more, then kept. Off: a photo with
+    /// no face on the render is skipped as before.
+    static let scanFaceRetryEnabled = true
+    static let scanFaceRetryPersonHeight: CGFloat = 0.2
     /// On, a camera shot the page will not take (refused here, or untyped, not head to toe, or with someone else in
     /// it) leaves the capture and analysis stores at once, so only accepted shots hold the store's slots and the
     /// page's count. Off: a refused shot stays in the store until the flow resets.

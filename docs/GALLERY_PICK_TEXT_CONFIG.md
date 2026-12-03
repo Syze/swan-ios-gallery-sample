@@ -43,6 +43,7 @@ That's it. **92 names**: 84 across the 14 pages, plus 8 shared buttons and notes
       introPage:          { …}   // the drawer that introduces the flow
       genderPage:         { …}   // shown only when the host sends no gender
       heightPage:         { …}
+      libraryIntroPage:   { …}   // how the search works, before photo access
       selfiePage:         { …}
       searchingPage:      { …}
       pickerPage:         { …}   // the main photo-picking screen
@@ -230,6 +231,34 @@ same either way.
 
 ---
 
+### `libraryIntroPage`
+
+Shown after the questions and before the selfie, so the shopper knows what the
+photo-access prompt is for. Behind `SHOW_LIBRARY_INTRO`.
+
+```
+┌───────────────────────────┐
+│ Finding your photos... ←──┼── headingTitle
+│ Nothing is sent anyw... ←─┼── subHeadingTitle
+│   ▢ ▢ ▢                   │
+│   ▢ ▢ ▢   (animated grid) │  (not editable)
+│   ▢ ▢ ▢                   │
+│     ( Your photos. )   ←──┼── gridLabel
+│ [      Continue      ] ←──┼── buttonText
+│ Your phone will ask... ←──┼── footerText
+└───────────────────────────┘
+```
+
+| Name | Current text |
+|---|---|
+| `headingTitle` | Finding your photos happens on your phone. |
+| `subHeadingTitle` | Nothing is sent anywhere until you choose what to use. |
+| `gridLabel` | Your photos. |
+| `buttonText` | Continue |
+| `footerText` | Your phone will ask you to allow photo access next. |
+
+---
+
 ### `selfiePage`
 
 ```
@@ -363,6 +392,67 @@ are accepted but not shown.
 **While the photo search is still running**, this page shows different text — the grid
 fills in as matches are found, so the picker appears before the scan has finished. That
 is what the three `scanning*` names above are for.
+
+**The three per-type screens** (`PICKER_PER_TYPE`, on in the current build) use these
+names instead of `headingTitle` / `subHeadingTitle` / `buttonText`; the rest of the page's
+names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
+`limitReachedText`, `lockedPickNotice`) apply to them as well.
+
+| Name | Current text |
+|---|---|
+| `stepLabel` | {index} of 3 (over the heading; `{index}` is 1, 2 or 3) |
+| `nextButtonText` | Next |
+| `continueButtonText` | Continue (the last screen's button; starts the build) |
+| `selfieStepHeadingTitle` | Which selfie do you like best? |
+| `selfieStepSubHeadingTitle` | Just how you like your face to look. Nothing else. |
+| `frontStepHeadingTitle` | Pick two from the front. |
+| `frontStepSubHeadingTitle` | Head to toe, facing the camera. |
+| `sideStepHeadingTitle` | Pick two from the side. |
+| `sideStepSubHeadingTitle` | Turned side on, head to toe. |
+
+---
+
+### `typeGuidePage` — a photo type the search did not find
+
+Shown in place of one of the three per-type screens once the search has ended with no
+photo of that type: a good and a bad example (drawn, not photos), one line under them,
+and a button that opens the camera for that type. The `{index} of 3` line over the
+heading is `pickerPage.stepLabel`.
+
+```
+┌───────────────────────────┐
+│ 3 OF 3                    │
+│ From the side          ←──┼── sideHeadingTitle
+│ Turned side on, head.. ←──┼── sideSubHeadingTitle
+│ ┌────────┐  ┌────────┐    │
+│ │  ✓     │  │  ✕     │    │  (drawn examples — see §5)
+│ └────────┘  └────────┘    │
+│ Not facing the camera..←──┼── sideLineText
+│                           │
+│ [    Choose photos    ]←──┼── sideButtonText
+│ We only see the photos ←──┼── footerText
+└───────────────────────────┘
+```
+
+| Name | Current text |
+|---|---|
+| `selfieHeadingTitle` | A selfie |
+| `selfieSubHeadingTitle` | Just you, face clearly visible. |
+| `selfieLineText` | Nobody else in the frame. |
+| `selfieButtonText` | Next |
+| `frontHeadingTitle` | From the front |
+| `frontSubHeadingTitle` | Facing the camera, head to toe. |
+| `frontLineText` | Whole body in the frame. |
+| `frontButtonText` | Choose photos |
+| `sideHeadingTitle` | From the side |
+| `sideSubHeadingTitle` | Turned side on, head to toe. |
+| `sideLineText` | Not facing the camera, not angled. |
+| `sideButtonText` | Choose photos |
+| `footerText` | We only see the photos you choose. |
+
+With the camera allowance used up (twelve shots a run) the button is disabled and the
+footer shows `pickerPage.limitReachedText`. With limited photo access a *Load more photos*
+button (`pickerPage.loadMoreButtonText`) sits under the main one.
 
 ---
 

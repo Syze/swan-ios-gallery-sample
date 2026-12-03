@@ -43,10 +43,9 @@ FeaturePrint revision 2, which needs iOS 17.
 ## What the user sees
 
 ```
-Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker ─┬─> Building ─> Preview
-                                                     │           │
-                                                     │           └─> Take it now ─┘
-                                                     └─> Camera (no matches at all)
+Intro ─> Gender* ─> Height** ─> How it works ─> Selfie ─> Selfies (1 of 3) ─> Fronts (2 of 3) ─> Sides (3 of 3) ─> Building ─> Preview
+                                                             │                  │                  │
+                                                             └─ guide + camera ─┴─ guide + camera ─┴─ guide + camera   (a type with no match)
 
  * skipped when userDetails.gender is supplied and is male or female
 ** skipped when userDetails.heightInCm is supplied and inside 152–213 cm (5'0"–7'0")
@@ -58,7 +57,11 @@ Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker �
    one, because the value only selects a body model and a garment fit.
 3. **Height** — collected in centimetres. **Skipped entirely** if you pass a
    usable `heightInCm` — see [Component props](#component-props).
-4. **Selfie** — one photo, used only as the reference for matching. It never
+4. **How the search works** — a grid of placeholder tiles in which one photo
+   appears and is ticked, on a loop, with "Finding your photos happens on your
+   phone." and a note that the phone will ask for photo access next. Behind
+   `SHOW_LIBRARY_INTRO`; text keys `libraryIntroPage`.
+5. **Selfie** — one photo, used only as the reference for matching. It never
    leaves the device. A face guide sits over the preview: an oval with one hint
    at a time ("Move closer", "Move your face to the center"), green when the
    face fits, and the button enables only then. Once green it stays green
@@ -71,49 +74,54 @@ Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker �
    camera is shown and the button enables anyway. Your app then checks the
    photo — one face, looking at the camera — and sends it back for a retake
    when it is not, with the reason shown on this screen.
-5. **Searching** — your app scans the library. Matches stream in as they are
-   found; the screen switches to the grid on the first one. The scan walks the
-   whole window — see [Scanning the window](#scanning-the-window).
-6. **Picker** — the grid fills as the scan runs. When it ends, the top-ranked
-   photo of each type the Muse needs, **1 selfie, 2 front, 2 side**, is
-   selected and moved to the front of the grid, ticked (fewer when the library
-   is short of a type: a selfie from Tier A, or with none the best Tier B
-   selfie scoring 0.60 or more, the second front and side
-   only from a different session), chosen from the verdicts the host sent
-   with the matches; the rest of the grid follows by the host's `order`
-   (its `score` from an older host), best first.
-   That is the one moment tiles move. The user can change any of
-   them; a coverage row tracks what the selection still needs. The grid shows
-   every selfie, but a front or side only while it is selected (the scan's
-   picks and camera shots), so until the scan ends it holds selfies only; a
-   front or side the scan could not find is taken with the camera
-   (`SHOW_ONLY_SELFIES_AND_PICKS`). Only a type the
-   selection is still short of can be picked: with the selfie put down, only
-   selfies stay tappable, and the same for front and side. Front and side
-   shots must be full length; a selfie is exempt. Nothing uploads until Build
-   is tapped.
-
-7. **Load more photos** — shown only when the user granted **limited** photo
-   access. It reopens the iOS picker so they can share more; the host reports
-   what was added and the scan runs again, merging into the grid they already
-   have.
-8. **Take it now** — when the selection cannot reach coverage from the library
-   alone, the primary button becomes *Take it now* and opens the camera for the
-   missing angles. The camera stays open between shots: a good shot fills its
-   marker in the row above the preview and the heading moves to the next
-   missing angle, a wrong or unusable shot shows a notice, and with every
-   angle covered the page returns to the picker by itself (Back does too,
-   keeping the shots). Each photo is handed to your app **in memory only** — it is
-   never written to the photo library — and comes back as an ordinary grid
-   tile, selected when it fits a slot. Capped at 12 per run.
-9. **Camera fallback** — only when the scan matched **nothing at all**, the user
-   photographs themselves five times in the picker's order: the selfie, two
-   fronts, two sides. Those skip matching.
-10. **Building** — the photos upload, the Muse is requested, and a websocket
+6. **Searching** — your app scans the library. Matches stream in as they are
+   found, straight into the first of the three picking screens. The scan walks
+   the whole window — see [Scanning the window](#scanning-the-window).
+7. **Selfies (1 of 3)** — "Which selfie do you like best?" over a grid of the
+   selfies found so far, filling as the scan runs, with the scan's progress bar
+   and count in the footer. Tiles are live from the first match; Next enables
+   as soon as one selfie is ticked. When the scan ends, the top-ranked photo
+   of each type the Muse needs, **1 selfie, 2 front, 2 side**, is ticked for
+   any slot the user has not filled (a selfie from Tier A, or with none the
+   best Tier B selfie scoring 0.60 or more; the second front and side only
+   from a different session), chosen from the verdicts the host sent with the
+   matches; the rest of each grid follows by the host's `order` (its `score`
+   from an older host), best first. The front and side picks are locked
+   (`LOCK_PRESELECTED_BODY`); the selfie can be swapped.
+8. **Fronts (2 of 3)** — "Pick two from the front." over the fronts only, the
+   same way; Next needs two ticked. **Sides (3 of 3)** — the sides (a
+   three-quarter counts as a side); Continue needs two ticked and starts the
+   upload and the build. Continue while the scan still runs builds with the
+   photos in hand and stops the scan (your app receives `GALLERY_RESET`; any
+   later scan message is ignored). Back goes to the previous screen; Back on
+   the first starts over. Only a type the screen's slot is still short of can
+   be ticked. Front and side shots must be full length; a selfie is exempt.
+   Nothing uploads until Continue is tapped. Behind `PICKER_PER_TYPE`; off, the
+   three screens are one grid of every type with a Build button.
+9. **A type with no match** — once the scan has ended, a screen whose type was
+   never found shows a guide instead of its grid: a good and a bad example
+   ("A selfie / Just you, face clearly visible. / Nobody else in the frame.",
+   "From the front", "From the side / Not facing the camera, not angled."),
+   and a button that opens the camera for that type. The camera stays open
+   between shots: a good shot fills its marker in the row above the preview, a
+   wrong or unusable shot shows a notice, and once the type has what it needs
+   the page returns to the same screen by itself with the shot ticked (Back
+   does too, keeping the shots). Each photo is handed to your app **in memory
+   only** — it is never written to the photo library — and comes back as an
+   ordinary grid tile. Capped at 12 per run. A screen with some but not enough
+   of its type keeps its grid and offers *Take it now* under Next. With no
+   match at all the user walks the three guides in turn: selfie, front, side.
+   While the scan still runs an empty screen shows the progress bar, never the
+   guide. Text keys `typeGuidePage`.
+10. **Load more photos** — shown only when the user granted **limited** photo
+   access, on every screen and on a guide. It reopens the iOS picker so they
+   can share more; the host reports what was added and the scan runs again,
+   merging into the grids they already have; the screen they are on stays.
+11. **Building** — the photos upload, the Muse is requested, and a websocket
    reports progress until the build settles. The chosen photos slide past
    meanwhile; with the phone's Reduce Motion on, they fade one into the next
    instead (`BUILDING_FADE_WHEN_REDUCED_MOTION`).
-11. **Preview** — the finished Muse's rendered views, in a carousel.
+12. **Preview** — the finished Muse's rendered views, in a carousel.
 
 ---
 
@@ -843,15 +851,18 @@ The same two flags BodyScan and FaceScan take, so a host that knows one knows al
 three. `previewPhase` reaches the screens those two cannot, and wins if both are
 given:
 
-`intro` · `gender` · `height` · `libraryBlocked` · `cameraBlocked` · `results` ·
-`building` · `failed` · `preview`
+`intro` · `gender` · `height` · `libraryIntro` · `libraryBlocked` · `cameraBlocked` ·
+`results` · `pickerSelfie` · `pickerFront` · `pickerSide` · `guideSelfie` ·
+`guideFront` · `guideSide` · `building` · `failed` · `preview`
 
 This is a shorter list than the flow's own screens, on purpose — **nothing in it
 opens a camera, reaches your app, or needs data of its own.** `selfie`, `capture`
 and `topup` are left out because they start a live stream, and `topup` renders
 nothing anyway since nothing tells it which shot to ask for; `searching` is a
 progress bar with no progress behind it; and `complete` draws the same picker as
-`results`.
+`results`. The three `picker*` names draw one of the per-type screens with
+skeleton tiles, and the three `guide*` names its guide (`results` draws the
+selfie screen).
 
 While any of them is set:
 
@@ -997,8 +1008,9 @@ The groups, in the order the user meets them:
 | `heightPage` | The ruler |
 | `selfiePage` | The reference selfie |
 | `searchingPage` | Shown while your app scans |
-| `pickerPage` | The photo grid |
-| `capturePage` | The five-shot camera fallback |
+| `pickerPage` | The photo grid, and the three per-type screens |
+| `typeGuidePage` | A photo type the search did not find: the examples and the camera button |
+| `capturePage` | The five-shot camera fallback (off with `PICKER_PER_TYPE`) |
 | `topUpPage` | The "Take it now" camera, several shots per visit |
 | `buildingPage` | Shown while the Muse builds |
 | `previewPage` | The finished carousel |
@@ -1153,6 +1165,26 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### 1.3.27 — 3 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The picker is now three screens, one per photo type: selfies (1 of 3), fronts
+  (2 of 3), sides (3 of 3), each showing only its type while the scan fills it,
+  with the progress bar in the footer. Next on the selfie screen enables at one
+  tick; the body screens need two; Continue on the side screen starts the
+  build, stopping a scan still running. A type the scan never found shows a
+  guide (good and bad example, one line) whose button opens the camera for that
+  type, in place of the five-shot camera fallback. Switch `PICKER_PER_TYPE`;
+  text keys `pickerPage.stepLabel`, `nextButtonText`, `continueButtonText`,
+  `selfieStep*`, `frontStep*`, `sideStep*` and the new `typeGuidePage`; events
+  `picker_step_shown`, `picker_step_next`, `picker_step_back`,
+  `type_guide_shown`, `type_guide_camera_opened`, `scan_stopped_by_continue`;
+  `previewPhase` values `pickerSelfie`, `pickerFront`, `pickerSide`,
+  `guideSelfie`, `guideFront`, `guideSide`.
+
 ### 1.3.26 — 2 December 2026
 
 **Controller:** update recommended. A side photo whose
@@ -1162,7 +1194,9 @@ profile in fitted trousers is no longer dropped as a loose garment (the legs
 check is skipped side-on). A side taken with the flow's camera is accepted as
 the shopper up to a face distance of 0.80, since the selfie is minutes old and
 from the same hands, and a camera shot with no face found gets a second look at
-the head before it is refused. Older controllers keep working with this page.
+the head before it is refused. The library scan gives the same second look to a
+photo it found no face in, so a true profile in the library is no longer skipped
+as "no face". Older controllers keep working with this page.
 
 **Flow**
 

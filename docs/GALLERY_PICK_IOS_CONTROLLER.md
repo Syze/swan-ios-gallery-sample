@@ -14,7 +14,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `ViewController.swift` | Settings, hosts the web page, answers its messages; `handleCallback` receives the flow's callbacks. |
 | `GallerySettings.swift` | The scan's tuning values (gates, curves, limits) and the small rules that read them. |
 | `GalleryScan.swift`, `LibraryScan.swift` | The library scan: the reference selfie, photo access, each photo, the iCloud pass, the end-of-scan checks, the results. |
-| `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. |
+| `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. A photo with no face on the render gets a second look at the head, cut from the largest copy on the phone (`scanFaceRetryEnabled`). |
 | `MuseScore.swift` | Scores a matched photo for the Muse (the selfie score and its gates). |
 | `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`); a side passes under `sessionRescueMaxDistance` (`captureSideRescueEnabled`), and a shot with no face gets a second look at the head (`captureFaceRetryEnabled`). |
 | `Helpers.swift` | Small shared helpers. |
@@ -166,8 +166,9 @@ involved in them.
 
 Between scans the controller keeps one record per photo it has judged, in the
 app's private Application Support folder: either a verdict that does not
-depend on the selfie (no face, a group, face too small, not head to toe, only
-in iCloud and not worth a download, and so on) or, for a photo that could
+depend on the selfie (no face, with or without the second look at the head, a
+group, face too small, not head to toe, only in iCloud and not worth a download,
+and so on) or, for a photo that could
 match somebody, the face vectors of its faces (128 numbers per face, up to
 three faces). The next scan for the same account counts the known photos
 without loading them and compares the new selfie with the stored vectors;

@@ -20,12 +20,57 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.27] — 2026-12-03
+
+**Page only.** No controller change; the page works with the 1.3.26 and 1.3.21
+controllers.
+
+### Changed
+
+- **Page: the picker is three screens, one per photo type.** After the selfie the
+  flow shows the selfies found so far (1 of 3) under "Which selfie do you like
+  best?", filling while the scan runs with the progress bar and count in the
+  footer; tiles are live from the first match, and Next enables at one tick. Next
+  shows the fronts (2 of 3), then the sides (3 of 3), each needing two ticks;
+  Continue on the side screen starts the upload and the build. Continue while the
+  scan still runs builds with the photos in hand and stops the scan (`GALLERY_RESET`
+  is sent; later scan messages are ignored). Back steps to the previous screen;
+  Back on the first starts over. The scan-end pre-selection fills only the slots
+  the user has not ticked. A type the scan never found shows a guide in place of
+  its grid once the scan has ended (a good and a bad drawn example, one line, a
+  button that opens the camera for that type, *Load more photos* with limited
+  access); a type with some but not enough keeps its grid and offers *Take it
+  now* under Next. The camera returns to the same screen once the type has what
+  it needs. With no match at all the user walks the three guides in turn; the
+  five-shot camera fallback is not used. Switch `PICKER_PER_TYPE` (off restores
+  the single grid and the fallback). Text keys `pickerPage.stepLabel`,
+  `nextButtonText`, `continueButtonText`, `selfieStepHeadingTitle`,
+  `selfieStepSubHeadingTitle`, `frontStep*`, `sideStep*`, and the new
+  `typeGuidePage` group; events `picker_step_shown`, `picker_step_next`,
+  `picker_step_back`, `type_guide_shown`, `type_guide_camera_opened`,
+  `scan_stopped_by_continue`, plus a `step` property on `photo_selected`,
+  `photo_deselected` and `topup_opened`; `previewPhase` values `pickerSelfie`,
+  `pickerFront`, `pickerSide`, `guideSelfie`, `guideFront`, `guideSide`.
+  Controller update: no.
+
 ## [1.3.26] — 2026-12-02
 
 **Page and controller.** The controller update replaces `GallerySettings.swift`,
-`BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift` and `GalleryPhotos.swift` (and the
-Kotlin files of the same names, plus `GalleryScan.kt`); the page works with the 1.3.21
-controller too.
+`BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift`, `GalleryPhotos.swift`,
+`ScanStore.swift` and `ViewController.swift` (and the Kotlin files of the same names, plus
+`GalleryScan.kt`); the page works with the 1.3.21 controller too.
+
+### Added
+
+- **Page: a "how the search works" screen** after the height question and before
+  the selfie. A grid of placeholder tiles in which one photo appears and is ticked, on
+  a loop, under "Finding your photos happens on your phone." and "Nothing is sent
+  anywhere until you choose what to use.", with a note that the phone will ask for
+  photo access next. Back returns to the last question, Continue goes to the selfie.
+  Behind `SHOW_LIBRARY_INTRO`; text keys `libraryIntroPage` (`headingTitle`,
+  `subHeadingTitle`, `gridLabel`, `buttonText`, `footerText`); events
+  `library_intro_shown`, `library_intro_continued`, `library_intro_dismissed`.
+  Controller update: no.
 
 ### Changed
 
@@ -77,6 +122,23 @@ controller too.
   bound the latter. On Android a no-face shot used to be typed from the body
   alone, with no identity check; it is now refused as on iOS. Controller update: yes,
   `GallerySettings.swift`, `GalleryPhotos.swift` (and `GallerySettings.kt`, `GalleryScan.kt`).
+- **Controller (iOS sample): the library scan gives a photo with no face the same second look
+  at the head** (`scanFaceRetryEnabled`, `scanFaceRetryPersonHeight` 0.2). On the labelled sets
+  23% of the side photos were skipped as "no face": a true profile's face is 60–90 px on the
+  scan render and the face finder misses it. Now, when the render shows no face, a cheap person
+  read runs first; if someone stands at least a fifth of the frame tall (a person side-on reads 0.2–0.5
+  tall), the body pose runs, and with
+  a nose and an eye seen the head is cut from the largest copy on the phone (never iCloud),
+  enlarged to `captureFaceRetryPixels` and searched again. A face found there reads its vector
+  from that crop and goes through the match, the session rescue and the gates like any other;
+  a photo passes on its face, never on the body alone, and no face on the crop is still "no
+  face". The scan store remembers the second look as `noFaceChecked`; a "no face" stored by an
+  earlier scan is looked at once more on the next scan, then kept. The scan summary adds
+  `faceRetried`, `faceRetryFound` and `faceRetryMatched`, and the console notes each face
+  found this way. The pose read for the second look runs again later on the same photo when a
+  face is found, so a photo that passes costs one extra pose; a photo of nobody costs one
+  person read. Controller update: yes, `GallerySettings.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ScanStore.swift`, `ViewController.swift`.
 - **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
   the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
   0.80, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,

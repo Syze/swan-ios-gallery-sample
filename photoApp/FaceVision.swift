@@ -421,6 +421,7 @@ extension ViewController {
         lastBodyRetry = nil
         lastEarlyNoMatch = false
         lastEmbeddings = []
+        lastScanFaceRetry = nil
         lastTrace = [:]
         // The crop of a group photo runs through here too (`groupCropScale` set) — see `groupCropEnabled`.
         let onCrop = groupCropScale != nil
@@ -438,7 +439,25 @@ extension ViewController {
         )
         timed("detect") { try? handler.perform([request]) }
 
-        guard let allFaces = request.results, !allFaces.isEmpty else { lastTrace["why"] = "Vision found no face"; return .noFace }
+        var allFaces = request.results ?? []
+        // No face on the render: one more look at the head alone, placed by the body
+        // pose — see `scanFaceRetryEnabled`. The face it finds reads from its own
+        // enlarged crop (`embed` below) and clears the size floor on the copy it was cut from.
+        var retry: HeadCropFace?
+        var retrySourceWidth: CGFloat = 0
+        if allFaces.isEmpty, Self.scanFaceRetryEnabled,
+           let found = timed("faceRetry", { scanHeadCropFace(in: cgImage, orientation: Self.cgOrientation(image.imageOrientation), asset: asset) }) {
+            retry = found.face
+            retrySourceWidth = found.sourceWidth
+            allFaces = [found.face.face]
+            let px = Int(found.face.face.boundingBox.width * found.sourceWidth)
+            lastTrace["headCropFace"] = px
+            print("🔁 scan — no face on the render, found one on the head crop, \(px) px wide")
+        }
+        guard !allFaces.isEmpty else {
+            lastTrace["why"] = lastScanFaceRetry == nil ? "Vision found no face" : "Vision found no face, none on the head crop either"
+            return .noFace
+        }
         lastTrace["facesFound"] = allFaces.count
 
         // Faces too small beside the largest are bystanders (see `bystanderRatio`):
@@ -526,9 +545,14 @@ extension ViewController {
         let widestRatio = faces.map(\.boundingBox.width).max() ?? 0
         if widest < Self.minFacePixels {
             lastTrace["faceFloor"] = "\(Int(widest))px at the scan render, under \(Int(Self.minFacePixels))"
-            guard widestRatio * CGFloat(asset.pixelWidth) >= Self.minFacePixels else { return .faceTooSmall(pixels: Int(widest)) }
-            guard let larger = largerRender(), widestRatio * CGFloat(larger.width) >= Self.minFacePixels
-            else { return .faceTooSmall(pixels: Int(widest)) }
+            if retry != nil {
+                // The head crop was cut from the largest copy on the phone already.
+                guard widestRatio * retrySourceWidth >= Self.minFacePixels else { return .faceTooSmall(pixels: Int(widest)) }
+            } else {
+                guard widestRatio * CGFloat(asset.pixelWidth) >= Self.minFacePixels else { return .faceTooSmall(pixels: Int(widest)) }
+                guard let larger = largerRender(), widestRatio * CGFloat(larger.width) >= Self.minFacePixels
+                else { return .faceTooSmall(pixels: Int(widest)) }
+            }
         }
 
         // Distances of every face in `source` to the selfie; nil when none could be
@@ -542,7 +566,9 @@ extension ViewController {
             for face in faces {
                 // Vision's boxes are normalised, so they fit the larger render unchanged.
                 // Seeded with the observation when `source` is the render it was detected on.
-                guard let candidate = recognizer.embedding(in: source, near: face.boundingBox, seed: source === cgImage ? face : nil) else { continue }
+                // A face from the head crop reads on that enlarged crop, whichever render is asked for.
+                guard let candidate = retry.flatMap({ recognizer.embedding(in: $0.crop, near: $0.cropFace.boundingBox, seed: $0.cropFace) })
+                        ?? recognizer.embedding(in: source, near: face.boundingBox, seed: source === cgImage ? face : nil) else { continue }
                 vectors.append(candidate)
                 let distance = FaceRecognizer.distance(reference, candidate)
                 distances.append(distance)
@@ -824,6 +850,31 @@ extension ViewController {
 
     /// What pose detection finds of the body. With `face`, only the body whose head
     /// sits on that face is read, never someone else's legs.
+    /// The scan's second look at a photo with no face on the render — see `scanFaceRetryEnabled`.
+    /// A cheap person read first; then the body pose; then `headCropFace` on the largest copy on the
+    /// phone (the render when none is bigger; never iCloud). Sets `lastScanFaceRetry`. Nil when no face
+    /// is found. `sourceWidth` is the width of the copy the head was cut from, for the size floor.
+    func scanHeadCropFace(in cgImage: CGImage, orientation: CGImagePropertyOrientation,
+                          asset: PHAsset) -> (face: HeadCropFace, sourceWidth: CGFloat)? {
+        let people = VNDetectHumanRectanglesRequest()
+        people.upperBodyOnly = false
+        try? VNImageRequestHandler(cgImage: cgImage, orientation: orientation, options: [:]).perform([people])
+        guard let tallest = people.results?.map(\.boundingBox.height).max(),
+              tallest >= Self.scanFaceRetryPersonHeight else { return nil }
+        lastScanFaceRetry = "tried"
+        _ = bodyCheck(in: cgImage, orientation: orientation)
+        guard let pose = lastBodyObservation else { return nil }
+        // `loadPhotoResult`, not `loadPhoto`: the latter would overwrite `lastLoadFromCloud`.
+        let larger = loadPhotoResult(asset: asset, pixels: Self.fullResPixels).image
+            .flatMap { image in image.cgImage.map { (cg: $0, orientation: Self.cgOrientation(image.imageOrientation)) } }
+            .flatMap { $0.cg.width > cgImage.width ? $0 : nil }
+        let source = larger ?? (cg: cgImage, orientation: orientation)
+        guard let upright = BodyScore.upright(source.cg, source.orientation),
+              let found = headCropFace(in: upright, pose: pose) else { return nil }
+        lastScanFaceRetry = "found"
+        return (found, CGFloat(upright.width))
+    }
+
     func bodyCheck(in cgImage: CGImage, orientation: CGImagePropertyOrientation,
                    face: CGRect? = nil) -> BodyCheck {
         let request = VNDetectHumanBodyPoseRequest()
