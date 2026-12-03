@@ -50,9 +50,10 @@ final class LibraryScan {
     private var closestNoMatch: Float?
     private var nearMisses = 0
     /// Sides just past the cut with a full score, for the session rescue — see `sessionRescueEnabled`.
-    private struct RescueCandidate { let asset: PHAsset; let distance: Float; let type: PhotoType; let body: BodyCheck; let museScore: MuseScore }
+    private struct RescueCandidate { let asset: PHAsset; let distance: Float; let type: PhotoType; let body: BodyCheck; let museScore: MuseScore; let vector: [Float]? }
     private var rescueCandidates: [RescueCandidate] = []
     private var sessionRescued = 0
+    private var matchedFaceRescued = 0
     private var groupSkipped = 0
     // Scored from the shopper's crop — see `groupCropEnabled`.
     private var groupRescued = 0
@@ -454,7 +455,8 @@ final class LibraryScan {
                 // Kept for the session rescue: a clean, scored side just past the cut.
                 if ViewController.sessionRescueEnabled, type == .side, distance < ViewController.sessionRescueMaxDistance,
                    let museScore, museScore.filter == nil, museScore.demoted != true, controller?.isSensitiveContent(image) != true {
-                    rescueCandidates.append(RescueCandidate(asset: asset, distance: distance, type: type, body: body, museScore: museScore))
+                    rescueCandidates.append(RescueCandidate(asset: asset, distance: distance, type: type, body: body, museScore: museScore,
+                                                            vector: controller?.lastEmbeddings.flatMap { vs in vs.count == distances.count ? distances.firstIndex(of: distance).map { vs[$0] } : nil }))
                 }
             } else if controller?.isSensitiveContent(image) == true {
                 sensitiveSkipped += 1
@@ -967,9 +969,18 @@ final class LibraryScan {
                     else { return false }
                     return ViewController.sameOutfit(candidate.museScore.body?.outfit, anchor: score.breakdown?["outfit"] as? [String: [Double]])
                 }
-                guard let anchor else { continue }
+                // No session anchor: the nearest face among the scan's own matches — see `matchedFaceRescueEnabled`.
+                var faceRescue: (id: String, distance: Float)?
+                if anchor == nil, ViewController.matchedFaceRescueEnabled, let vector = candidate.vector {
+                    faceRescue = nearFaces.filter { matchedIds.contains($0.id) && $0.distance < ViewController.matchThreshold }
+                        .map { (id: $0.id, distance: FaceRecognizer.distance(vector, $0.vector)) }
+                        .filter { $0.distance < ViewController.matchedFaceRescueDistance }
+                        .min { $0.distance < $1.distance }
+                }
+                guard let anchor = anchor ?? faceRescue?.id else { continue }
                 if hiddenAtSizing(candidate.asset) { continue }
-                let why = "session rescue: face \(String(format: "%.2f", candidate.distance)) over the cut, a match within \(Int(ViewController.sessionRescueWindowSeconds)) s in the same outfit"
+                let why = faceRescue.map { String(format: "matched-face rescue: face %.2f to the selfie, %.2f to a matched photo", candidate.distance, $0.distance) }
+                    ?? "session rescue: face \(String(format: "%.2f", candidate.distance)) over the cut, a match within \(Int(ViewController.sessionRescueWindowSeconds)) s in the same outfit"
                 note(candidate.asset, "matched", ["rescuedBy": String(anchor.prefix(8)), "why": why])
                 matchedIds.append(id); heldIds.append(id)
                 let orderFields = ViewController.orderFields(asset: candidate.asset, type: candidate.type, score: candidate.museScore)
@@ -978,7 +989,7 @@ final class LibraryScan {
                 ScanAnalysisStore.store(ScanAnalysis(type: candidate.type, body: candidate.body), id: id)
                 found[candidate.type, default: 0] += 1
                 noMatch -= 1
-                sessionRescued += 1
+                if faceRescue != nil { matchedFaceRescued += 1 } else { sessionRescued += 1 }
             }
             rescueCandidates.removeAll()
         }
@@ -1078,6 +1089,7 @@ final class LibraryScan {
         summary["nearMisses"] = nearMisses
         summary["gapCut"] = gapCut
         summary["sessionRescued"] = sessionRescued
+        summary["matchedFaceRescued"] = matchedFaceRescued
         summary["weakCut"] = weakCut
         summary["gapDropped"] = gapDropped.count
         summary["ownKept"] = ownKept.count

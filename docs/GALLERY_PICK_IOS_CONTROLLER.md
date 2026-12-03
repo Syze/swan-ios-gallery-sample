@@ -97,7 +97,11 @@ Every step of finding and filtering photos is on the device:
    anchor has no torso read, so identity and time alone decide), since a 90°
    profile often reads just over the cut (`sessionRescueEnabled`). It is sent
    with the held-back matches, with its real distance, and the scan report
-   marks it `rescuedBy` the match.
+   marks it `rescuedBy` the match. A side kept aside that finds no such
+   anchor is held against the nearest face among the scan's own matches
+   under the cut instead, and joins them under 0.55 to one of them
+   (`matchedFaceRescueEnabled`, `matchedFaceRescueDistance`); the report
+   says "matched-face rescue".
 4. Matches are scored for the Muse with Apple Vision (face quality, pose,
    head angle, light, sharpness, hats, sunglasses, hands, clothing) and the
    MediaPipe expression model (smile, blink, brows, eyes, iris size, the
@@ -139,7 +143,9 @@ Every step of finding and filtering photos is on the device:
    with the shoulders on one spot, reads its torso from the body's depth
    instead, the arm included, against a fitted body's depth
    (`profileTorsoReadEnabled`, `profileTorsoDepth`), so a 90° side can be
-   scored and picked; the arms take the torso's fit there, and the
+   scored and picked; a side turned 45–70°, where the near arm covers the
+   torso, takes a neutral torso and Tier B at most when it stands head to toe
+   with its legs read (`sideTorsoNeutralEnabled`, `sideTorsoNeutral`); the arms take the torso's fit there, and the
    loose-garment legs check is skipped, since the legs stack side-on
    (`looseGarmentSkipsProfiles`). The face
    filters do not apply to these photos. The mean colour of the top and the

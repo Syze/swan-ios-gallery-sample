@@ -499,6 +499,14 @@ extension ViewController {
     /// On, a full-length photo whose torso width could not be read gets no tier: it stays in the
     /// grid but is never pre-selected, since the Muse cannot be measured from it.
     static let torsoUnreadNoTier = true
+    /// On, a side turned 45–70° (shoulders under `sideShoulderSpread` apart but not a true profile) whose torso
+    /// could not be read, because the near arm covers it and the rows stop at the arm, takes a neutral torso of
+    /// `sideTorsoNeutral` instead of no tier: only when it stands head to toe, its legs read, and nothing else
+    /// gates it. Tier B at most, so it is pre-selected only when no Tier A side is left for the slot. On the
+    /// labelled sets 34 of 214 sides read "torso unread"; the standing ones in that band gain a usable tier.
+    /// Off: no tier, as `torsoUnreadNoTier` says.
+    static let sideTorsoNeutralEnabled = true
+    static let sideTorsoNeutral: Float = 0.5
     /// On, a true profile (shoulders under `profileShoulderSpread` apart, as a share of the torso length) reads
     /// its torso from the body's depth instead of its width: the rows run through the whole silhouette, arm
     /// included, and the fit compares that depth with `profileTorsoDepth` times the torso length, on the
@@ -526,6 +534,15 @@ extension ViewController {
     static let sessionRescueAnchorDistance: Float = 0.50
     static let sessionRescueWindowSeconds: TimeInterval = 120
     static let sessionRescueOutfitDeltaE: Double = 20
+    /// On, a side kept for the session rescue that finds no anchor is held against the scan's own matches instead:
+    /// the nearest face among the photos matched under the cut (clean faces, never one that was itself rescued).
+    /// Under `matchedFaceRescueDistance` to one of them, the side joins the matches. A side against a front selfie
+    /// is the face model's worst case; the same side against the shopper's other photos is not. Still a face
+    /// match: the body and clothes play no part. On the labelled sets a person's own sides pass 111 of 186
+    /// (85 on the selfie alone) and other people's 0 of 670; at 0.60 one stranger gets through. Needs
+    /// `sessionRescueEnabled`. Off: the session anchor alone rescues.
+    static let matchedFaceRescueEnabled = true
+    static let matchedFaceRescueDistance: Float = 0.55
     /// The same clothes: the torso's mean colour (CIELAB) within `sessionRescueOutfitDeltaE`. True when the anchor has
     /// no torso read (a selfie); false when the candidate has none.
     static func sameOutfit(_ candidate: [String: [Double]]?, anchor: [String: [Double]]?) -> Bool {

@@ -567,6 +567,17 @@ struct BodyScore {
         }
         self.outfit = outfit.isEmpty ? nil : outfit
 
+        // A 45–70° side whose torso the near arm covers takes a neutral torso when it stands head to
+        // toe with its legs read, so it can be picked as usable — see `sideTorsoNeutralEnabled`.
+        var torsoNeutral = false
+        if ViewController.sideTorsoNeutralEnabled, readings["torsoFit"] == nil, !profile, !sitting, filter == nil,
+           let shoulderW, shoulderW / torsoLen < Double(ViewController.sideShoulderSpread), readings["legsFit"] != nil {
+            torsoNeutral = true
+            torso = ViewController.sideTorsoNeutral
+            readings["torsoNeutral"] = 1
+            reasons.append("torso unread, side: neutral")
+        }
+
         let visibility = 0.4 * torso + 0.4 * legs + 0.2 * arms
         let groups: [Float] = [visibility, openness, quality]
         let t = zip(Self.weights, groups).reduce(Float(1)) { $0 * pow($1.1, $1.0.weight) }
@@ -575,9 +586,11 @@ struct BodyScore {
         self.parts = [("torso", torso), ("legs", legs), ("arms", arms), ("openness", openness), ("quality", quality)]
         // A torso that could not be measured gives nothing to build from, so the photo is never
         // pre-selected; it stays in the grid for a hand pick. See `torsoUnreadNoTier`.
-        let noTier = filter != nil || (ViewController.torsoUnreadNoTier && readings["torsoFit"] == nil)
+        let noTier = filter != nil || (ViewController.torsoUnreadNoTier && readings["torsoFit"] == nil && !torsoNeutral)
             || (ViewController.sittingNoTier && sitting)
-        self.tier = noTier ? nil : (t >= ViewController.fullLengthTierALine ? "A" : (t >= ViewController.fullLengthUsableFloor ? "B" : nil))
+        // A neutral torso never reaches Tier A: the Muse cannot be measured from it, only shown.
+        self.tier = noTier ? nil : (t >= ViewController.fullLengthTierALine && !torsoNeutral ? "A"
+                                    : (t >= ViewController.fullLengthUsableFloor ? "B" : nil))
         self.reasons = reasons
         self.readings = readings
     }

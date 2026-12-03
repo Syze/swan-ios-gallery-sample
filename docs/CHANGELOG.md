@@ -20,7 +20,7 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [1.3.27] — 2026-12-03
+## [1.3.29] — 2026-12-03
 
 **Page only.** No controller change; the page works with the 1.3.26 and 1.3.21
 controllers.
@@ -39,9 +39,10 @@ controllers.
   the user has not ticked. A type the scan never found shows a guide in place of
   its grid once the scan has ended (a good and a bad drawn example, one line, a
   button that opens the camera for that type, *Load more photos* with limited
-  access); a type with some but not enough keeps its grid and offers *Take it
-  now* under Next. The camera returns to the same screen once the type has what
-  it needs. With no match at all the user walks the three guides in turn; the
+  access); a type with some but not enough keeps its grid, and its one button
+  switches from Next to *Take it now — <type>* once the scan has ended. The
+  camera returns to the same screen once the type has what it needs. The grid
+  is two columns of rounded tiles, and a ticked tile shows a tick, no number. With no match at all the user walks the three guides in turn; the
   five-shot camera fallback is not used. Switch `PICKER_PER_TYPE` (off restores
   the single grid and the fallback). Text keys `pickerPage.stepLabel`,
   `nextButtonText`, `continueButtonText`, `selfieStepHeadingTitle`,
@@ -139,6 +140,28 @@ controllers.
   face is found, so a photo that passes costs one extra pose; a photo of nobody costs one
   person read. Controller update: yes, `GallerySettings.swift`, `FaceVision.swift`,
   `LibraryScan.swift`, `ScanStore.swift`, `ViewController.swift`.
+- **Controller (iOS sample): a 45–70° side whose torso could not be read gets a usable tier**
+  (`sideTorsoNeutralEnabled`, `sideTorsoNeutral` 0.5). Turned that far, the near arm lies over
+  the torso and the torso rows stop at the arm, so the torso read nothing and the photo got no
+  tier (`torsoUnreadNoTier`): 34 of the 214 labelled sides. Now such a side that stands head to
+  toe with its legs read, and nothing else gating it, takes a neutral torso and Tier B at most,
+  so the picker takes it when no Tier A side is left for the slot and never over one. True
+  profiles keep their depth read; sitting, gated and loose-garment photos are unchanged.
+  Controller update: yes, `GallerySettings.swift`, `BodyScore.swift`.
+- **Controller (iOS sample): a side the selfie cannot place is matched against the shopper's
+  other matched photos** (`matchedFaceRescueEnabled`, `matchedFaceRescueDistance` 0.55). Every
+  photo was held against one face, the selfie, a front view; a side against a front is the face
+  model's worst case, and a side turned 60° or more passed on only 11 of 57 on the labelled
+  sets. A side kept for the session rescue (under 0.80, a full score) that finds no session
+  anchor is now held against the nearest face among the photos the scan matched under the cut
+  (clean faces, never one rescued itself); under 0.55 to one of them it joins the matches, sent
+  with the held-back matches and its real distance, the scan report marking it `rescuedBy` the
+  match with "matched-face rescue". Still a face match: body and clothes play no part. On the
+  labelled sets a person's own sides pass 111 of 186 (85 on the selfie alone), sides turned 60°
+  or more 28 of 57, and other people's 0 of 670. The 0.80 band itself must not be opened this
+  way (other people's sides would pass 223 of 480), so the session anchor keeps that role. The
+  scan summary adds `matchedFaceRescued`. Controller update: yes, `GallerySettings.swift`,
+  `LibraryScan.swift`.
 - **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
   the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
   0.80, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,

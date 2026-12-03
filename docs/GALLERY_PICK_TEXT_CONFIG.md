@@ -253,7 +253,11 @@ photo-access prompt is for. Behind `SHOW_LIBRARY_INTRO`.
 |---|---|
 | `headingTitle` | Finding your photos happens on your phone. |
 | `subHeadingTitle` | Nothing is sent anywhere until you choose what to use. |
-| `gridLabel` | Your photos. |
+| `selfieCaption` | A selfie. *(pill, beat 1 of 5)* |
+| `gridLabel` | Your photos. *(pill, beat 2)* |
+| `screenshotsCaption` | Screenshots are never looked at. *(pill, beat 3)* |
+| `findsCaption` | It finds photos of you. On your iPhone. *(pill, beat 4; Android: "On your phone.")* |
+| `chooseCaption` | You choose. Only those are sent. *(pill, beat 5)* |
 | `buttonText` | Continue |
 | `footerText` | Your phone will ask you to allow photo access next. |
 
@@ -401,7 +405,7 @@ names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 | Name | Current text |
 |---|---|
 | `stepLabel` | {index} of 3 (over the heading; `{index}` is 1, 2 or 3) |
-| `nextButtonText` | Next |
+| `nextButtonText` | Next (the same button reads `takePhotoButtonText` + " — " + the type, e.g. *Take it now — front*, while the type is short after the search) |
 | `continueButtonText` | Continue (the last screen's button; starts the build) |
 | `selfieStepHeadingTitle` | Which selfie do you like best? |
 | `selfieStepSubHeadingTitle` | Just how you like your face to look. Nothing else. |
