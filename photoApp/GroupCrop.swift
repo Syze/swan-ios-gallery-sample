@@ -13,6 +13,9 @@ enum GroupCrop {
         let image: CGImage
         /// Where the crop sits in the upright render (pixels, y down).
         let box: CGRect
+        /// The box around the shopper's joints and face the crop was framed on, before the margin and the
+        /// 3:4 widening (pixels, y down).
+        let framed: CGRect
         /// People Vision separated in the photo (at most four).
         let people: Int
         /// Share of someone else's pixels over the torso band and the leg band; nil when unread.
@@ -73,7 +76,7 @@ enum GroupCrop {
                                     frame: framed.insetBy(dx: -framed.width * 0.05, dy: -framed.height * 0.05), capHit: capHit),
               let crop = painted.cropping(to: box) else { trace["why"] = "the crop could not be drawn"; return nil }
         trace["crop"] = [Int(box.minX), Int(box.minY), Int(box.width), Int(box.height)]
-        return Result(image: crop, box: box, people: count, torsoCovered: cover.torso, legsCovered: cover.legs)
+        return Result(image: crop, box: box, framed: framed, people: count, torsoCovered: cover.torso, legsCovered: cover.legs)
     }
 
     // MARK: - Masks

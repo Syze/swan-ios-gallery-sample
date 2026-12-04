@@ -422,6 +422,7 @@ extension ViewController {
         lastEarlyNoMatch = false
         lastEmbeddings = []
         lastScanFaceRetry = nil
+        lastCropBox = nil
         lastTrace = [:]
         // The crop of a group photo runs through here too (`groupCropScale` set) — see `groupCropEnabled`.
         let onCrop = groupCropScale != nil
@@ -725,6 +726,9 @@ extension ViewController {
                                                          document: context.document, body: bodyScore) }
             }
         }
+        // Where the photo is shown and sent from — see `uploadCropEnabled`.
+        lastCropBox = Self.uploadCropEnabled ? cropBox(type: type) : nil
+        if let crop = lastCropBox { lastTrace["crop"] = Self.cropTrace(crop) }
         return .scored(distances: scored, body: body, type: type, museScore: museScore)
     }
 
@@ -769,10 +773,22 @@ extension ViewController {
         // The outer photo's state, back in place when the crop fails, so the store and the trace see the full photo.
         let outer = (trace: lastTrace, embeddings: lastEmbeddings, shopperFaces: lastShopperFaces, earlyNoMatch: lastEarlyNoMatch)
         // The shopper's crop from `render`, through `matchPerson` as a photo of one person. Nil when no crop could be made.
+        // The crop's place in the render, as the photo's crop box when the crop is scored — see `uploadCropEnabled`.
+        var cropBox: CGRect?
         func scoreCrop(_ render: CGImage) -> PhotoOutcome? {
             guard let crop = timed("groupCrop", { GroupCrop.shopper(in: render, face: faces[shopper].boundingBox,
                                                                     faces: faces.map(\.boundingBox), trace: &trace) }) else { return nil }
             groupCropScale = CGFloat(max(asset.pixelWidth, asset.pixelHeight)) / CGFloat(max(render.width, render.height))
+            // Tight: the joint box with the upload margins, not the 3:4 scoring crop — see `uploadCropTight`.
+            let shown = Self.uploadCropTight
+                ? CGRect(x: crop.framed.minX - crop.framed.width * Self.uploadCropSideMargin,
+                         y: crop.framed.minY - crop.framed.height * Self.uploadCropHeadRoom,
+                         width: crop.framed.width * (1 + 2 * Self.uploadCropSideMargin),
+                         height: crop.framed.height * (1 + Self.uploadCropHeadRoom + Self.uploadCropFootRoom))
+                    .intersection(CGRect(x: 0, y: 0, width: render.width, height: render.height))
+                : crop.box
+            cropBox = CGRect(x: shown.minX / CGFloat(render.width), y: shown.minY / CGFloat(render.height),
+                             width: shown.width / CGFloat(render.width), height: shown.height / CGFloat(render.height))
             let outcome = matchPerson(in: UIImage(cgImage: crop.image), asset: asset)
             groupCropScale = nil
             return outcome
@@ -786,6 +802,12 @@ extension ViewController {
             if let again = scoreCrop(render) { outcome = again }
         }
         if case .scored = outcome {
+            // Shown and sent as the crop itself, not a box read on the crop.
+            lastCropBox = Self.uploadCropEnabled ? cropBox : nil
+            if let crop = lastCropBox {
+                lastTrace["crop"] = Self.cropTrace(crop)
+                print("  \u{2702}\u{fe0f} crop kept for the page and the upload — \(Int(crop.width * 100))% of the width, \(Int(crop.height * 100))% of the height")
+            }
             // The crop's own trace stands, marked as the crop's.
             lastGroupCropped = true
             lastTrace["groupCropped"] = true
@@ -875,6 +897,32 @@ extension ViewController {
         return (found, CGFloat(upright.width))
     }
 
+    /// Where a scored photo is shown and sent from — see `uploadCropEnabled`: the shopper's person box from
+    /// the scan's own body read, with the crop margins, when someone else is in the frame or the shopper is
+    /// under `uploadCropWhenNarrowerThan` of the width. Nil for a selfie, a shopper already wide and alone,
+    /// or no box: shown and sent whole. A fraction of the upright photo, origin top-left.
+    func cropBox(type: PhotoType) -> CGRect? {
+        // Only the group route crops — see `uploadCropGroupOnly`; its box is set in `groupCrop`.
+        guard !Self.uploadCropGroupOnly, type != .selfie, let box = lastShopperBox else { return nil }
+        guard lastPeopleBoxes.count > 1 || box.width < Self.uploadCropWhenNarrowerThan else { return nil }
+        return Self.cropRegion(around: box)
+    }
+
+    /// A Vision person box (origin bottom-left) widened by the crop margins and kept inside the frame, as a
+    /// fraction of the photo with the origin top-left.
+    static func cropRegion(around box: CGRect) -> CGRect {
+        let region = CGRect(x: box.minX - box.width * uploadCropSideMargin,
+                            y: box.minY - box.height * uploadCropFootRoom,
+                            width: box.width * (1 + 2 * uploadCropSideMargin),
+                            height: box.height * (1 + uploadCropHeadRoom + uploadCropFootRoom))
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        return CGRect(x: region.minX, y: 1 - region.maxY, width: region.width, height: region.height)
+    }
+
+    static func cropTrace(_ crop: CGRect) -> [Double] {
+        [crop.minX, crop.minY, crop.width, crop.height].map { (Double($0) * 1000).rounded() / 1000 }
+    }
+
     func bodyCheck(in cgImage: CGImage, orientation: CGImagePropertyOrientation,
                    face: CGRect? = nil) -> BodyCheck {
         let request = VNDetectHumanBodyPoseRequest()
@@ -891,6 +939,8 @@ extension ViewController {
         let people = peopleRequest.results?.filter { $0.boundingBox.height >= tallest * Self.bystanderRatio }.count ?? 0
         let nobody = BodyCheck.unseen(people: people)
         lastBodyObservation = nil
+        lastPeopleBoxes = peopleRequest.results?.map(\.boundingBox) ?? []
+        lastShopperBox = nil
         guard let bodies = request.results, !bodies.isEmpty else { return nobody }
 
         func seen(_ joints: [VNHumanBodyPoseObservation.JointName],
@@ -914,6 +964,10 @@ extension ViewController {
             observation = best
         }
         lastBodyObservation = observation
+        // The person box under the kept body's head (or the face given): the shopper's own, for the crop.
+        let headPoint = seen(headJoints, of: observation).first?.location ?? face.map { CGPoint(x: $0.midX, y: $0.midY) }
+        lastShopperBox = headPoint.flatMap { point in lastPeopleBoxes.filter { $0.contains(point) }.max { $0.height < $1.height } }
+            ?? (lastPeopleBoxes.count == 1 ? lastPeopleBoxes[0] : nil)
 
         let knees = seen([.leftKnee, .rightKnee], of: observation)
         let ankles = seen([.leftAnkle, .rightAnkle], of: observation)

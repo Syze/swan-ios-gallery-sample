@@ -20,11 +20,100 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.30] — 2026-12-04
+
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`FaceVision.swift`, `GalleryPhotos.swift`, `GroupCrop.swift`, `LibraryScan.swift` and
+`ViewController.swift`; the page works with the 1.3.29 controller too.
+
+### Added
+
+- **Controller (iOS sample): a library photo scored from its group crop is shown and sent as
+  that crop** (`uploadCropEnabled`, `uploadCropGroupOnly`, `uploadCropShown`, `uploadCropMaxPixels`
+  4096, `uploadCropJPEGQuality` 0.92). The build service takes the largest person in the frame,
+  so a photo with someone closer to the camera builds the wrong body. A photo with other
+  people in it that passed through the group route (`groupCropEnabled`) now keeps a crop box,
+  as four fractions of the frame with the photo's analysis: the box around the shopper's joints
+  and face with `uploadCropSideMargin` 0.15 each side, `uploadCropHeadRoom` 0.10 above and
+  `uploadCropFootRoom` 0.06 below (`uploadCropTight`; off, the wider 3:4 scoring crop), so the grid tile, the
+  full view and the build screen all show the shopper alone from the first load, and the
+  upload cuts the same box out of the full-size file (long side capped at 4096 px) as a JPEG
+  with `original: false` and `cropped: true`. No Vision work is added and no crop is held in
+  memory: tiles are cut from the photo library's own render at the size the tile needs. The
+  crop carries the file's own camera metadata, upright; depth data does not survive, so a
+  photo that needs it should be sent whole (switch off). A photo of the shopper alone, a
+  selfie, a camera shot and a Live Photo's video are unchanged; any failure shows and sends
+  the photo whole. `uploadCropGroupOnly` off also crops a shopper alone under
+  `uploadCropWhenNarrowerThan` 0.6 of the frame wide (box under the matched body's head,
+  `uploadCropSideMargin` 0.15, `uploadCropHeadRoom` 0.10, `uploadCropFootRoom` 0.06); that
+  rule cropped nearly every full-length photo, since a standing person is 0.3–0.5 of a
+  portrait frame wide, so it is off. `uploadCropShown` off keeps the crop to the upload. The
+  page needs no change to show the crop (`SHOW_UPLOAD_CROP` stays off). Not yet checked
+  against the build service.
+  Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ViewController.swift`.
+- **Page: a photo the host sent up cropped is known to the page.** `onGalleryFullImage`
+  may carry `cropped: true`; the page records it and leaves the original-file analytics flag
+  alone for such a photo. Switch `SHOW_UPLOAD_CROP` (off) would reload the tile from the host
+  under a fresh URL for a host that crops only at upload; the iOS host serves the crop itself,
+  so it stays off. Controller update: no.
+
+### Changed
+
+- **Page: the per-type picker tiles match the design.** Tiles are 4:5 with small
+  rounded corners, four to a screen, each photo shown whole and fading in as it
+  loads; a ticked tile is outlined and carries a smaller tick. The front and side
+  guide buttons read *Next* like the selfie guide (`typeGuidePage.frontButtonText`,
+  `sideButtonText`). The "how the search works" loop before photo access runs faster
+  (one pass in 12 s instead of 30 s). Controller update: no.
+
 ## [1.3.29] — 2026-12-03
 
-**Page only.** No controller change; the page works with the 1.3.26 and 1.3.21
-controllers.
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift`, `ScanStore.swift` and
+`ViewController.swift`; the page works with the 1.3.26 and 1.3.21 controllers too.
 
+### Added
+
+- **Controller (iOS sample): the library scan gives a photo with no face the same second look
+  at the head** (`scanFaceRetryEnabled`, `scanFaceRetryPersonHeight` 0.2). On the labelled sets
+  23% of the side photos were skipped as "no face": a true profile's face is 60–90 px on the
+  scan render and the face finder misses it. Now, when the render shows no face, a cheap person
+  read runs first; if someone stands at least a fifth of the frame tall (a person side-on reads 0.2–0.5
+  tall), the body pose runs, and with
+  a nose and an eye seen the head is cut from the largest copy on the phone (never iCloud),
+  enlarged to `captureFaceRetryPixels` and searched again. A face found there reads its vector
+  from that crop and goes through the match, the session rescue and the gates like any other;
+  a photo passes on its face, never on the body alone, and no face on the crop is still "no
+  face". The scan store remembers the second look as `noFaceChecked`; a "no face" stored by an
+  earlier scan is looked at once more on the next scan, then kept. The scan summary adds
+  `faceRetried`, `faceRetryFound` and `faceRetryMatched`, and the console notes each face
+  found this way. The pose read for the second look runs again later on the same photo when a
+  face is found, so a photo that passes costs one extra pose; a photo of nobody costs one
+  person read. Controller update: yes, `GallerySettings.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ScanStore.swift`, `ViewController.swift`.
+- **Controller (iOS sample): a 45–70° side whose torso could not be read gets a usable tier**
+  (`sideTorsoNeutralEnabled`, `sideTorsoNeutral` 0.5). Turned that far, the near arm lies over
+  the torso and the torso rows stop at the arm, so the torso read nothing and the photo got no
+  tier (`torsoUnreadNoTier`): 34 of the 214 labelled sides. Now such a side that stands head to
+  toe with its legs read, and nothing else gating it, takes a neutral torso and Tier B at most,
+  so the picker takes it when no Tier A side is left for the slot and never over one. True
+  profiles keep their depth read; sitting, gated and loose-garment photos are unchanged.
+  Controller update: yes, `GallerySettings.swift`, `BodyScore.swift`.
+- **Controller (iOS sample): a side the selfie cannot place is matched against the shopper's
+  other matched photos** (`matchedFaceRescueEnabled`, `matchedFaceRescueDistance` 0.55). Every
+  photo was held against one face, the selfie, a front view; a side against a front is the face
+  model's worst case, and a side turned 60° or more passed on only 11 of 57 on the labelled
+  sets. A side kept for the session rescue (under 0.80, a full score) that finds no session
+  anchor is now held against the nearest face among the photos the scan matched under the cut
+  (clean faces, never one rescued itself); under 0.55 to one of them it joins the matches, sent
+  with the held-back matches and its real distance, the scan report marking it `rescuedBy` the
+  match with "matched-face rescue". Still a face match: body and clothes play no part. On the
+  labelled sets a person's own sides pass 111 of 186 (85 on the selfie alone), sides turned 60°
+  or more 28 of 57, and other people's 0 of 670. The 0.80 band itself must not be opened this
+  way (other people's sides would pass 223 of 480), so the session anchor keeps that role. The
+  scan summary adds `matchedFaceRescued`. Controller update: yes, `GallerySettings.swift`,
+  `LibraryScan.swift`.
 ### Changed
 
 - **Page: the picker is three screens, one per photo type.** After the selfie the
@@ -42,10 +131,8 @@ controllers.
   access); a type with some but not enough keeps its grid, and its one button
   switches from Next to *Take it now — <type>* once the scan has ended. The
   camera returns to the same screen once the type has what it needs. The grid
-  is two columns of rounded tiles, four to a screen, each photo shown whole and
-  fading in as it loads; a ticked tile is outlined and shows a tick, no number.
-  The "how the search works" loop before photo access runs faster (one pass in
-  12 s instead of 30 s). With no match at all the user walks the three guides in turn; the
+  is two columns of rounded tiles, and a ticked tile shows a tick, no number.
+  With no match at all the user walks the three guides in turn; the
   five-shot camera fallback is not used. Switch `PICKER_PER_TYPE` (off restores
   the single grid and the fallback). Text keys `pickerPage.stepLabel`,
   `nextButtonText`, `continueButtonText`, `selfieStepHeadingTitle`,
@@ -126,62 +213,6 @@ controllers.
   bound the latter. On Android a no-face shot used to be typed from the body
   alone, with no identity check; it is now refused as on iOS. Controller update: yes,
   `GallerySettings.swift`, `GalleryPhotos.swift` (and `GallerySettings.kt`, `GalleryScan.kt`).
-- **Controller (iOS sample): the library scan gives a photo with no face the same second look
-  at the head** (`scanFaceRetryEnabled`, `scanFaceRetryPersonHeight` 0.2). On the labelled sets
-  23% of the side photos were skipped as "no face": a true profile's face is 60–90 px on the
-  scan render and the face finder misses it. Now, when the render shows no face, a cheap person
-  read runs first; if someone stands at least a fifth of the frame tall (a person side-on reads 0.2–0.5
-  tall), the body pose runs, and with
-  a nose and an eye seen the head is cut from the largest copy on the phone (never iCloud),
-  enlarged to `captureFaceRetryPixels` and searched again. A face found there reads its vector
-  from that crop and goes through the match, the session rescue and the gates like any other;
-  a photo passes on its face, never on the body alone, and no face on the crop is still "no
-  face". The scan store remembers the second look as `noFaceChecked`; a "no face" stored by an
-  earlier scan is looked at once more on the next scan, then kept. The scan summary adds
-  `faceRetried`, `faceRetryFound` and `faceRetryMatched`, and the console notes each face
-  found this way. The pose read for the second look runs again later on the same photo when a
-  face is found, so a photo that passes costs one extra pose; a photo of nobody costs one
-  person read. Controller update: yes, `GallerySettings.swift`, `FaceVision.swift`,
-  `LibraryScan.swift`, `ScanStore.swift`, `ViewController.swift`.
-- **Controller (iOS sample): a 45–70° side whose torso could not be read gets a usable tier**
-  (`sideTorsoNeutralEnabled`, `sideTorsoNeutral` 0.5). Turned that far, the near arm lies over
-  the torso and the torso rows stop at the arm, so the torso read nothing and the photo got no
-  tier (`torsoUnreadNoTier`): 34 of the 214 labelled sides. Now such a side that stands head to
-  toe with its legs read, and nothing else gating it, takes a neutral torso and Tier B at most,
-  so the picker takes it when no Tier A side is left for the slot and never over one. True
-  profiles keep their depth read; sitting, gated and loose-garment photos are unchanged.
-  Controller update: yes, `GallerySettings.swift`, `BodyScore.swift`.
-- **Controller (iOS sample): a side the selfie cannot place is matched against the shopper's
-  other matched photos** (`matchedFaceRescueEnabled`, `matchedFaceRescueDistance` 0.55). Every
-  photo was held against one face, the selfie, a front view; a side against a front is the face
-  model's worst case, and a side turned 60° or more passed on only 11 of 57 on the labelled
-  sets. A side kept for the session rescue (under 0.80, a full score) that finds no session
-  anchor is now held against the nearest face among the photos the scan matched under the cut
-  (clean faces, never one rescued itself); under 0.55 to one of them it joins the matches, sent
-  with the held-back matches and its real distance, the scan report marking it `rescuedBy` the
-  match with "matched-face rescue". Still a face match: body and clothes play no part. On the
-  labelled sets a person's own sides pass 111 of 186 (85 on the selfie alone), sides turned 60°
-  or more 28 of 57, and other people's 0 of 670. The 0.80 band itself must not be opened this
-  way (other people's sides would pass 223 of 480), so the session anchor keeps that role. The
-  scan summary adds `matchedFaceRescued`. Controller update: yes, `GallerySettings.swift`,
-  `LibraryScan.swift`.
-- **Controller (iOS sample): a library front or side goes up cropped to the shopper**
-  (`uploadCropEnabled`, `uploadCropWhenNarrowerThan` 0.6, `uploadCropMaxPixels` 4096,
-  `uploadCropSideMargin` 0.15, `uploadCropHeadRoom` 0.10, `uploadCropFootRoom` 0.06,
-  `uploadCropJPEGQuality` 0.92). The build service takes the largest person in the frame, so a
-  photo with someone closer to the camera, or the shopper small in a wide shot, builds the
-  wrong body or a poor one. When the shopper is under 0.6 of the frame wide, or someone else is
-  in the frame, the host now cuts the shopper's person box out of the full-size file (long side
-  capped at 4096 px), with margin each side and room above the head and below the feet, and
-  sends that as a JPEG with `original: false`. With several people the box is the one holding
-  the face nearest the selfie; no face near enough, no crop. The crop carries the file's own
-  camera metadata, upright; depth data does not survive the crop, so a photo that needs it
-  should be sent whole (switch off). A selfie, a camera shot and a Live Photo's video are
-  unchanged; any failure sends the original. The reply carries `cropped: true`, the host keeps
-  the crop and serves it for the photo's id from then on, and the page shows it on the build and
-  failure screens in place of the whole photo (`SHOW_UPLOAD_CROP`). Not yet checked against the
-  build service.
-  Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`.
 - **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
   the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
   0.80, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,

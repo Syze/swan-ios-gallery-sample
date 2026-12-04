@@ -177,6 +177,13 @@ final class ViewController: UIViewController {
     /// The scan's second look at the head on a photo with no face — see `scanFaceRetryEnabled`:
     /// "tried" when it ran, "found" when it found a face. Nil when it did not run.
     var lastScanFaceRetry: String?
+    /// Every person box the last `bodyCheck` found, and the one under the kept body's head: Vision's
+    /// normalised boxes, origin bottom-left, on the upright photo. For the crop — see `uploadCropEnabled`.
+    var lastPeopleBoxes: [CGRect] = []
+    var lastShopperBox: CGRect?
+    /// Where the last scored photo is shown and sent from, as a fraction of the upright photo, origin
+    /// top-left. Nil: shown and sent whole — see `uploadCropEnabled`.
+    var lastCropBox: CGRect?
     /// Set while a group photo's crop is being scored: the original's pixels per render pixel, which the crop
     /// keeps — see `groupCropEnabled`. Nil otherwise.
     var groupCropScale: CGFloat?

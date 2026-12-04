@@ -50,7 +50,7 @@ final class LibraryScan {
     private var closestNoMatch: Float?
     private var nearMisses = 0
     /// Sides just past the cut with a full score, for the session rescue — see `sessionRescueEnabled`.
-    private struct RescueCandidate { let asset: PHAsset; let distance: Float; let type: PhotoType; let body: BodyCheck; let museScore: MuseScore; let vector: [Float]? }
+    private struct RescueCandidate { let asset: PHAsset; let distance: Float; let type: PhotoType; let body: BodyCheck; let museScore: MuseScore; let crop: CGRect?; let vector: [Float]? }
     private var rescueCandidates: [RescueCandidate] = []
     private var sessionRescued = 0
     private var matchedFaceRescued = 0
@@ -457,6 +457,7 @@ final class LibraryScan {
                    let museScore, museScore.filter == nil, museScore.demoted != true, controller?.isSensitiveContent(image) != true {
                     rescueCandidates.append(RescueCandidate(asset: asset, distance: distance, type: type, body: body, museScore: museScore,
                                                             // `(…)` so this is Optional.flatMap over the whole list, not Array.flatMap over each vector.
+                                                            crop: controller?.lastCropBox,
                                                             vector: (controller?.lastEmbeddings).flatMap { vs in vs.count == distances.count ? distances.firstIndex(of: distance).map { vs[$0] } : nil }))
                 }
             } else if controller?.isSensitiveContent(image) == true {
@@ -499,7 +500,7 @@ final class LibraryScan {
 
                 // Kept so the tap that follows does not reload the photo
                 // and re-run pose detection for answers already in hand.
-                ScanAnalysisStore.store(ScanAnalysis(type: type, body: body),
+                ScanAnalysisStore.store(ScanAnalysis(type: type, body: body, crop: controller?.lastCropBox),
                                         id: asset.localIdentifier)
                 found[type, default: 0] += 1
                 if ViewController.gazeRestFromLibrary, type == .selfie, let museScore { selfieScores[asset.localIdentifier] = museScore }
@@ -987,7 +988,7 @@ final class LibraryScan {
                 let orderFields = ViewController.orderFields(asset: candidate.asset, type: candidate.type, score: candidate.museScore)
                 matchScores[id] = (candidate.distance, candidate.type, candidate.museScore.value, candidate.museScore.breakdown.merging(orderFields) { _, new in new })
                 dupGroups[id] = id
-                ScanAnalysisStore.store(ScanAnalysis(type: candidate.type, body: candidate.body), id: id)
+                ScanAnalysisStore.store(ScanAnalysis(type: candidate.type, body: candidate.body, crop: candidate.crop), id: id)
                 found[candidate.type, default: 0] += 1
                 noMatch -= 1
                 if faceRescue != nil { matchedFaceRescued += 1 } else { sessionRescued += 1 }

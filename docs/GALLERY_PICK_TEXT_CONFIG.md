@@ -433,7 +433,7 @@ heading is `pickerPage.stepLabel`.
 │ └────────┘  └────────┘    │
 │ Not facing the camera..←──┼── sideLineText
 │                           │
-│ [    Choose photos    ]←──┼── sideButtonText
+│ [        Next         ]←──┼── sideButtonText
 │ We only see the photos ←──┼── footerText
 └───────────────────────────┘
 ```
@@ -447,11 +447,11 @@ heading is `pickerPage.stepLabel`.
 | `frontHeadingTitle` | From the front |
 | `frontSubHeadingTitle` | Facing the camera, head to toe. |
 | `frontLineText` | Whole body in the frame. |
-| `frontButtonText` | Choose photos |
+| `frontButtonText` | Next |
 | `sideHeadingTitle` | From the side |
 | `sideSubHeadingTitle` | Turned side on, head to toe. |
 | `sideLineText` | Not facing the camera, not angled. |
-| `sideButtonText` | Choose photos |
+| `sideButtonText` | Next |
 | `footerText` | We only see the photos you choose. |
 
 With the camera allowance used up (twelve shots a run) the button is disabled and the

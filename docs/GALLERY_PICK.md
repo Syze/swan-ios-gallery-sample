@@ -651,7 +651,7 @@ token server.
 | `onGalleryScanProgress` | `{ done, total }` — the bar. `total` is the photos in the window plus every iCloud download the host queued so far, `done` the photos checked plus the downloads settled (landed, rejected or given up), so the bar reaches 100% only when the last download is in. Older hosts count the local photos only, and the bar sits at 100% through the iCloud pass. |
 | `onGalleryScanComplete` | `{ assetIds, dropped?, limited?, denied?, error?, skipped?, summary? }` — `dropped` names matches the host withdrew once the whole pass was scored; the page removes those tiles if it ever showed them. A host holds borderline matches back rather than streaming them, so in practice `assetIds` only adds tiles, appended after the streamed ones, and `dropped` names ids the page never saw. Absent from hosts that predate it. `skipped` is `{ inCloud, cloudSelfies, cloudFullLength, cloudDownloaded, cloudLeft, noImage }`, counts of what the scan could not look at (photos only in iCloud, how many of those looked like a selfie or a full-length photo from their thumbnail, how many were downloaded in full after a small copy confirmed one person, how many were left by the cap or still downloading when the wait after the local scan ran out). `summary` is the scan's whole tally as numbers: photos examined, each gate's count (no face, group, other people, an animal beside the shopper, face too small, not full body, no match, sensitive, unusable face, too large), the matcher's name and cut-off, the closest rejected distance and near misses, matches by type, the selfie frames chosen from, and timings. Counts only, no ids. Both are reported to analytics only; nothing is shown to the user. |
 | `onGalleryPhotoAnalysis` | `{ assetId, type, isFullBody, captured?, error?, scoreFilter? }` — a captured photo the host's gates refuse comes back with `error: "unusable"` and `scoreFilter` naming the gate (e.g. `looking down`, `loose garment`); the page shows it in a notice and does not select the photo |
-| `onGalleryFullImage` | `{ id, dataURI, original, hasVideo?, cropped? }` or `{ id, error }` — `cropped: true` says the host cut the shopper out of the photo and sent that; the page then shows the crop on the build and failure screens (`SHOW_UPLOAD_CROP`), fetching it from the host under a fresh URL |
+| `onGalleryFullImage` | `{ id, dataURI, original, hasVideo?, cropped? }` or `{ id, error }` — `cropped: true` says the host cut the shopper out of the photo and sent that (the iOS host also serves the photo's tile and full view as that crop, so the page shows it without any change; `SHOW_UPLOAD_CROP`, off, is the page-side reload for a host that crops only at upload) |
 | `onGalleryThumbnails` | `{ thumbs: [{ id, dataURI }] }` |
 | `onGalleryPickedMore` | `{ added }` — only when the user actually shared more |
 | `onGalleryScanReportStored` | `{ id, photos }` — after Swan's scan ingest stored the scan report (builds whose `SwanEnvironment` posts one); the page records it as the PostHog event `<shopDomain>/gallery/scan_report_stored` and nothing else |
@@ -742,10 +742,12 @@ file container, its EXIF and any depth auxiliary data already gone, so asking it
 for original dimensions does not help. **There is no rendered fallback**: a photo
 goes as its original or not at all.
 
-> **One exception, in the iOS reference host since 1.3.26** (`uploadCropEnabled`): a
-> front or side in which the shopper is small in the frame or not alone goes up cropped
-> to the shopper, as a JPEG that keeps the file's camera metadata but not its depth
-> data, with `original: false`. See GALLERY_PICK_IOS_CONTROLLER.md.
+> **One exception, in the iOS reference host since 1.3.30** (`uploadCropEnabled`): a
+> front or side with other people in it, scored from the shopper's crop, goes up as
+> that crop, as a JPEG that keeps the file's camera metadata but not its depth
+> data, with `original: false`. The host decides the crop box during the scan and serves
+> the tile and the full view already cropped, so the page shows the same picture it
+> uploads without any change of its own. See GALLERY_PICK_IOS_CONTROLLER.md.
 
 `PHAssetResource` is the only route to the bytes:
 
@@ -1173,9 +1175,32 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### 1.3.30 — 4 December 2026
+
+**Controller:** update recommended. A library photo with other people in it
+that the scan scored from the shopper's crop is shown as that crop on every
+screen and uploaded as it, so the build sees the shopper alone; every other
+photo is shown and sent whole, as before. Older controllers keep working with
+this page.
+
+**Flow**
+
+- The per-type picker tiles match the design: 4:5 with small rounded corners,
+  four to a screen, each photo shown whole and fading in as it loads; a ticked
+  tile is outlined and carries a smaller tick. The front and side guide buttons
+  read *Next* like the selfie guide. The "how the search works" loop before
+  photo access runs faster. The page accepts `cropped: true` on
+  `onGalleryFullImage`.
+
 ### 1.3.29 — 3 December 2026
 
-**Controller:** no update needed.
+**Controller:** update recommended. The library scan gives the same second look to a
+photo it found no face in, so a true profile in the library is no longer skipped
+as "no face", and a side turned 45–70° whose torso the near arm covers is
+usable (Tier B) instead of getting no tier. A side the selfie cannot place is
+held against the shopper's other matched photos too, so a side turned well
+away from the camera matches when a front or three-quarter of the same person
+is in the scan.
 
 **Flow**
 
@@ -1187,9 +1212,8 @@ Every release has its own address, for example
   guide (good and bad example, one line) whose button opens the camera for that
   type, in place of the five-shot camera fallback. Each screen has one button
   that switches between Next (or Continue) and *Take it now — <type>*. The
-  grid is two columns of rounded tiles, four to a screen, each photo fading in
-  as it loads; a ticked tile is outlined and shows a tick only. The "how the
-  search works" loop before photo access runs faster. Switch `PICKER_PER_TYPE`;
+  grid is two columns of rounded tiles; a ticked tile shows a tick only.
+  Switch `PICKER_PER_TYPE`;
   text keys `pickerPage.stepLabel`, `nextButtonText`, `continueButtonText`,
   `selfieStep*`, `frontStep*`, `sideStep*` and the new `typeGuidePage`; events
   `picker_step_shown`, `picker_step_next`, `picker_step_back`,
@@ -1206,13 +1230,7 @@ profile in fitted trousers is no longer dropped as a loose garment (the legs
 check is skipped side-on). A side taken with the flow's camera is accepted as
 the shopper up to a face distance of 0.80, since the selfie is minutes old and
 from the same hands, and a camera shot with no face found gets a second look at
-the head before it is refused. The library scan gives the same second look to a
-photo it found no face in, so a true profile in the library is no longer skipped
-as "no face", and a side turned 45–70° whose torso the near arm covers is
-usable (Tier B) instead of getting no tier. A side the selfie cannot place is
-held against the shopper's other matched photos too, so a side turned well
-away from the camera matches when a front or three-quarter of the same person
-is in the scan. Older controllers keep working with this page.
+the head before it is refused. Older controllers keep working with this page.
 
 **Flow**
 

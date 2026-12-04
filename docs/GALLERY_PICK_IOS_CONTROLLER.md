@@ -193,9 +193,11 @@ Only when the user taps Build, and only to Swan's servers:
 
 - The photos the user has selected, as the original files, plus the paired
   video of a Live Photo. A front or side in which the shopper is small in the
-  frame or not alone goes cropped to the shopper instead (`uploadCropEnabled`):
-  the person box from the full-size file with margins, as a JPEG with the file's
-  camera metadata, without its depth data.
+  with other people in it, scored from the shopper's crop, goes as that crop
+  instead (`uploadCropEnabled`, `uploadCropGroupOnly`): the box the scan decided
+  at match time, cut from the full-size file, as a JPEG with the file's camera
+  metadata, without its depth data. The grid tile and the full view show the same
+  crop (`uploadCropShown`), so what the user picked is what goes up.
 - The selfie taken in the flow.
 - The user's email and the brand token, to register the uploads.
 - With each photo, its role (selfie, front, side, full length), which the

@@ -66,15 +66,26 @@ extension ViewController {
     /// it) leaves the capture and analysis stores at once, so only accepted shots hold the store's slots and the
     /// page's count. Off: a refused shot stays in the store until the flow resets.
     static let captureKeepsAcceptedOnly = true
-    /// On, a library front or side goes up cropped to the shopper when the shopper is under
-    /// `uploadCropWhenNarrowerThan` of the frame wide, or someone else is in the frame: the person box from
-    /// the full-size file (long side capped at `uploadCropMaxPixels`), widened by `uploadCropSideMargin` of its
-    /// width each side, `uploadCropHeadRoom` of its height above and `uploadCropFootRoom` below. With several
-    /// people, the box holding the face nearest the selfie (under `sessionRescueMaxDistance`); no such face,
-    /// no crop. The crop is a JPEG at `uploadCropJPEGQuality` carrying the file's own camera metadata, upright;
-    /// depth data does not survive. Sent with `original: false`. A selfie, a camera shot, a Live Photo's video
-    /// and any failure go as before. Off: every library photo goes as its original file.
+    /// On, a library photo scored from its group crop (`groupCropEnabled`: other people in the frame, the
+    /// shopper cut out and scored alone) is sent cropped to that crop, and shown as it when `uploadCropShown`
+    /// is on. The crop box is decided once, at match time, and kept as four fractions of the frame, so the
+    /// grid tile, the full view and the upload all show the same crop: tiles are cut from the photo library's
+    /// own render, the upload from the full-size file (long side capped at `uploadCropMaxPixels`) as a JPEG at
+    /// `uploadCropJPEGQuality` carrying the file's camera metadata, upright; depth data does not survive. Sent
+    /// with `original: false` and `cropped: true`. A photo of the shopper alone, a selfie, a camera shot, a
+    /// Live Photo's video and any failure go whole, as before. Off: every library photo is shown and sent whole.
+    /// `uploadCropGroupOnly` off widens the crop to a shopper alone under `uploadCropWhenNarrowerThan` of the
+    /// frame wide: the box under the matched body's head from the scan's own people read, widened by
+    /// `uploadCropSideMargin` of its width each side, `uploadCropHeadRoom` above and `uploadCropFootRoom`
+    /// below. (A standing person is 0.3–0.5 of a portrait frame wide, so that rule crops nearly every
+    /// full-length photo; it is off.)
+    /// `uploadCropTight` on: the shown and sent crop is the box around the shopper's joints and face, widened by
+    /// `uploadCropSideMargin` of its width each side, `uploadCropHeadRoom` above and `uploadCropFootRoom` below.
+    /// Off: the scoring crop itself, which is widened toward 3:4 and so takes in more of the people beside.
     static let uploadCropEnabled = true
+    static let uploadCropGroupOnly = true
+    static let uploadCropShown = true
+    static let uploadCropTight = true
     static let uploadCropWhenNarrowerThan: CGFloat = 0.6
     static let uploadCropMaxPixels: CGFloat = 4096
     static let uploadCropSideMargin: CGFloat = 0.15

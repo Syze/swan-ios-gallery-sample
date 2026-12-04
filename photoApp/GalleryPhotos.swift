@@ -11,6 +11,9 @@ import Vision
 struct ScanAnalysis {
     let type: PhotoType
     let body: BodyCheck
+    /// Where the photo is shown and sent from, as a fraction of the upright photo, origin top-left.
+    /// Nil: whole — see `uploadCropEnabled`.
+    var crop: CGRect? = nil
 }
 
 /// What pose detection found of one person's body, and the verdict drawn from it,
@@ -178,10 +181,13 @@ enum Thumbnail {
 
     /// JPEG bytes for a `PHAsset.localIdentifier` or a `CaptureStore` id. `allowNetwork`
     /// is the iCloud split: grid tiles pass true, full renders never do. Metadata is dropped.
+    /// `crop` is the box the scan decided (`ScanAnalysis.crop`): the render is asked large enough for the
+    /// crop to reach `maxPixel`, then the crop is drawn out of it — never a full decode.
     static func jpeg(for localIdentifier: String,
                      maxPixel: CGFloat,
                      quality: CGFloat,
-                     allowNetwork: Bool = false) -> Data? {
+                     allowNetwork: Bool = false,
+                     crop: CGRect? = nil) -> Data? {
         if let held = CaptureStore.data(for: localIdentifier) {
             let rendered = CaptureStore.render(held, maxPixel: maxPixel, quality: quality)
             if rendered == nil { print("  ❌ capture render FAILED \(localIdentifier) at \(Int(maxPixel))px") }
@@ -197,40 +203,35 @@ enum Thumbnail {
         options.isNetworkAccessAllowed = allowNetwork
         options.isSynchronous = true
 
+        // With a crop, the render is only as large as the crop needs: its long side over the crop's share.
+        let wanted = crop.map { min(maxPixel / max($0.width, $0.height, 0.1), ViewController.uploadCropMaxPixels) } ?? maxPixel
         var data: Data?
         PHImageManager.default().requestImage(
             for: asset,
-            targetSize: CGSize(width: maxPixel, height: maxPixel),
+            targetSize: CGSize(width: wanted, height: wanted),
             // `.aspectFit` at every size: `.aspectFill` would crop the legs off a
             // full-length photo.
             contentMode: .aspectFit,
             options: options
         ) { image, _ in
-            data = image?.jpegData(compressionQuality: quality)
+            guard let image else { return }
+            data = crop.flatMap { cropped(image, to: $0, quality: quality) } ?? image.jpegData(compressionQuality: quality)
         }
         return data
     }
-}
 
-/// The crops sent up in place of library originals — see `uploadCropEnabled` — kept so the page
-/// can show what went up: the scheme serves a held crop for its id, at tile or full size.
-enum UploadCropStore {
-    private static var held: [String: Data] = [:]
-    private static let lock = NSLock()
-
-    static func store(_ data: Data, id: String) {
-        lock.lock(); defer { lock.unlock() }
-        held[id] = data
-    }
-
-    static func data(for id: String) -> Data? {
-        lock.lock(); defer { lock.unlock() }
-        return held[id]
-    }
-
-    static func removeAll() {
-        lock.lock(); defer { lock.unlock() }
-        held.removeAll()
+    /// `crop` (a fraction of the frame, origin top-left) drawn out of a render: one bitmap the crop's size,
+    /// upright whatever the render's orientation. Nil when the crop is too small to be a picture.
+    static func cropped(_ image: UIImage, to crop: CGRect, quality: CGFloat) -> Data? {
+        let size = image.size
+        let region = CGRect(x: crop.minX * size.width, y: crop.minY * size.height,
+                            width: crop.width * size.width, height: crop.height * size.height).integral
+        guard region.width >= 16, region.height >= 16 else { return nil }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: region.size, format: format).image { _ in
+            image.draw(in: CGRect(x: -region.minX, y: -region.minY, width: size.width, height: size.height))
+        }.jpegData(compressionQuality: quality)
     }
 }
 
@@ -550,7 +551,6 @@ extension ViewController {
                     print("  \u{2702}\u{fe0f} upload crop \(id) — \(crop.note) (\(elapsedMs(since: startedAt))ms)")
                     reply(["id": id, "dataURI": "data:image/jpeg;base64," + crop.data.base64EncodedString(),
                            "original": false, "hasVideo": false, "cropped": true])
-                    UploadCropStore.store(crop.data, id: id)
                     return
                 }
                 reply(["id": id,
@@ -567,11 +567,11 @@ extension ViewController {
 
     // MARK: - Upload crop
 
-    /// The shopper cut out of a library photo for upload — see `uploadCropEnabled`. Nil when the
-    /// photo goes as its original: a selfie, nobody found, the shopper already wide in the frame
-    /// and alone, several people and no face near the selfie, or any failure.
+    /// The shopper cut out of a library photo for upload — see `uploadCropEnabled`: the crop box the scan
+    /// decided (`ScanAnalysis.crop`), cut from the full-size file. Nil when the photo goes as its original:
+    /// no box, or any failure.
     func uploadCrop(_ original: Data, id: String) -> (data: Data, note: String)? {
-        guard let analysis = ScanAnalysisStore.analysis(for: id), analysis.type != .selfie else { return nil }
+        guard let region = ScanAnalysisStore.analysis(for: id)?.crop else { return nil }
         guard let source = CGImageSourceCreateWithData(original as CFData, nil) else { return nil }
         // The cap never above the file's own size: ImageIO logs an error for a larger one.
         let header = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
@@ -581,35 +581,7 @@ extension ViewController {
                                         kCGImageSourceCreateThumbnailWithTransform: true]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         let w = CGFloat(image.width), h = CGFloat(image.height)
-        let handler = VNImageRequestHandler(cgImage: image, options: [:])
-        let people = VNDetectHumanRectanglesRequest()
-        people.upperBodyOnly = false
-        try? handler.perform([people])
-        guard let boxes = people.results?.map(\.boundingBox), !boxes.isEmpty else { return nil }
-        var box = boxes[0]
-        if boxes.count > 1 {
-            // Several people: the box holding the face nearest the selfie.
-            guard let reference = referenceEmbedding, let recognizer = Self.faceRecognizer else { return nil }
-            let faces = VNDetectFaceRectanglesRequest()
-            try? handler.perform([faces])
-            let scored = (faces.results ?? []).compactMap { face -> (box: CGRect, distance: Float)? in
-                guard let candidate = recognizer.embedding(in: image, near: face.boundingBox, seed: face) else { return nil }
-                return (face.boundingBox, FaceRecognizer.distance(reference, candidate))
-            }
-            guard let best = scored.min(by: { $0.distance < $1.distance }), best.distance < Self.sessionRescueMaxDistance,
-                  let own = boxes.filter({ $0.contains(CGPoint(x: best.box.midX, y: best.box.midY)) }).max(by: { $0.height < $1.height })
-            else { return nil }
-            box = own
-        } else if box.width >= Self.uploadCropWhenNarrowerThan {
-            return nil
-        }
-        // Margins, then the frame. Vision's box is normalised, origin bottom-left.
-        let region = CGRect(x: box.minX - box.width * Self.uploadCropSideMargin,
-                            y: box.minY - box.height * Self.uploadCropFootRoom,
-                            width: box.width * (1 + 2 * Self.uploadCropSideMargin),
-                            height: box.height * (1 + Self.uploadCropHeadRoom + Self.uploadCropFootRoom))
-            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
-        let pixels = CGRect(x: region.minX * w, y: (1 - region.maxY) * h, width: region.width * w, height: region.height * h).integral
+        let pixels = CGRect(x: region.minX * w, y: region.minY * h, width: region.width * w, height: region.height * h).integral
         guard pixels.width >= 64, pixels.height >= 64, let crop = image.cropping(to: pixels) else { return nil }
         // The file's own camera metadata travels with the crop, upright; the pixel sizes inside it are dropped.
         var properties = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
@@ -630,8 +602,8 @@ extension ViewController {
         guard let destination = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(destination, crop, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { return nil }
-        let note = String(format: "%d people, shopper %.2f of the width → %dx%d, %dKB (file %dKB)",
-                          boxes.count, box.width, crop.width, crop.height, out.length / 1024, original.count / 1024)
+        let note = String(format: "box %.2f of the width → %dx%d, %dKB (file %dKB)",
+                          region.width, crop.width, crop.height, out.length / 1024, original.count / 1024)
         return (out as Data, note)
     }
 
@@ -982,7 +954,6 @@ extension ViewController {
         isLimitedAccess = false
         // Cleared with the reference face: every verdict here was reached against it.
         ScanAnalysisStore.removeAll()
-        UploadCropStore.removeAll()
     }
 }
 
@@ -1025,15 +996,13 @@ final class PhotoSchemeHandler: NSObject, WKURLSchemeHandler {
             let startedAt = Date()
             // Same split as the base64 fallback: a grid tile may be fetched from
             // iCloud, a full-size render may not.
-            // A photo that went up cropped shows as the crop from then on — see `UploadCropStore`.
-            let data = UploadCropStore.data(for: id).flatMap {
-                CaptureStore.render($0, maxPixel: wantsFull ? Thumbnail.fullPixels : Thumbnail.gridPixels,
-                                    quality: wantsFull ? Thumbnail.fullQuality : Thumbnail.gridQuality)
-            } ?? Thumbnail.jpeg(
+            // A matched photo with a crop box shows as that crop everywhere — see `uploadCropShown`.
+            let data = Thumbnail.jpeg(
                 for: id,
                 maxPixel: wantsFull ? Thumbnail.fullPixels : Thumbnail.gridPixels,
                 quality: wantsFull ? Thumbnail.fullQuality : Thumbnail.gridQuality,
-                allowNetwork: !wantsFull
+                allowNetwork: !wantsFull,
+                crop: ViewController.uploadCropEnabled && ViewController.uploadCropShown ? ScanAnalysisStore.analysis(for: id)?.crop : nil
             )
             let ms = elapsedMs(since: startedAt)
 
