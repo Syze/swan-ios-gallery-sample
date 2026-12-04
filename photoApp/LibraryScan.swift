@@ -456,7 +456,8 @@ final class LibraryScan {
                 if ViewController.sessionRescueEnabled, type == .side, distance < ViewController.sessionRescueMaxDistance,
                    let museScore, museScore.filter == nil, museScore.demoted != true, controller?.isSensitiveContent(image) != true {
                     rescueCandidates.append(RescueCandidate(asset: asset, distance: distance, type: type, body: body, museScore: museScore,
-                                                            vector: controller?.lastEmbeddings.flatMap { vs in vs.count == distances.count ? distances.firstIndex(of: distance).map { vs[$0] } : nil }))
+                                                            // `(…)` so this is Optional.flatMap over the whole list, not Array.flatMap over each vector.
+                                                            vector: (controller?.lastEmbeddings).flatMap { vs in vs.count == distances.count ? distances.firstIndex(of: distance).map { vs[$0] } : nil }))
                 }
             } else if controller?.isSensitiveContent(image) == true {
                 sensitiveSkipped += 1

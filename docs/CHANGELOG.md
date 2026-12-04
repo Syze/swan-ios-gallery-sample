@@ -42,7 +42,10 @@ controllers.
   access); a type with some but not enough keeps its grid, and its one button
   switches from Next to *Take it now — <type>* once the scan has ended. The
   camera returns to the same screen once the type has what it needs. The grid
-  is two columns of rounded tiles, and a ticked tile shows a tick, no number. With no match at all the user walks the three guides in turn; the
+  is two columns of rounded tiles, four to a screen, each photo shown whole and
+  fading in as it loads; a ticked tile is outlined and shows a tick, no number.
+  The "how the search works" loop before photo access runs faster (one pass in
+  12 s instead of 30 s). With no match at all the user walks the three guides in turn; the
   five-shot camera fallback is not used. Switch `PICKER_PER_TYPE` (off restores
   the single grid and the fallback). Text keys `pickerPage.stepLabel`,
   `nextButtonText`, `continueButtonText`, `selfieStepHeadingTitle`,
@@ -162,6 +165,23 @@ controllers.
   way (other people's sides would pass 223 of 480), so the session anchor keeps that role. The
   scan summary adds `matchedFaceRescued`. Controller update: yes, `GallerySettings.swift`,
   `LibraryScan.swift`.
+- **Controller (iOS sample): a library front or side goes up cropped to the shopper**
+  (`uploadCropEnabled`, `uploadCropWhenNarrowerThan` 0.6, `uploadCropMaxPixels` 4096,
+  `uploadCropSideMargin` 0.15, `uploadCropHeadRoom` 0.10, `uploadCropFootRoom` 0.06,
+  `uploadCropJPEGQuality` 0.92). The build service takes the largest person in the frame, so a
+  photo with someone closer to the camera, or the shopper small in a wide shot, builds the
+  wrong body or a poor one. When the shopper is under 0.6 of the frame wide, or someone else is
+  in the frame, the host now cuts the shopper's person box out of the full-size file (long side
+  capped at 4096 px), with margin each side and room above the head and below the feet, and
+  sends that as a JPEG with `original: false`. With several people the box is the one holding
+  the face nearest the selfie; no face near enough, no crop. The crop carries the file's own
+  camera metadata, upright; depth data does not survive the crop, so a photo that needs it
+  should be sent whole (switch off). A selfie, a camera shot and a Live Photo's video are
+  unchanged; any failure sends the original. The reply carries `cropped: true`, the host keeps
+  the crop and serves it for the photo's id from then on, and the page shows it on the build and
+  failure screens in place of the whole photo (`SHOW_UPLOAD_CROP`). Not yet checked against the
+  build service.
+  Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`.
 - **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
   the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
   0.80, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,

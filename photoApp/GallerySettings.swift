@@ -66,6 +66,21 @@ extension ViewController {
     /// it) leaves the capture and analysis stores at once, so only accepted shots hold the store's slots and the
     /// page's count. Off: a refused shot stays in the store until the flow resets.
     static let captureKeepsAcceptedOnly = true
+    /// On, a library front or side goes up cropped to the shopper when the shopper is under
+    /// `uploadCropWhenNarrowerThan` of the frame wide, or someone else is in the frame: the person box from
+    /// the full-size file (long side capped at `uploadCropMaxPixels`), widened by `uploadCropSideMargin` of its
+    /// width each side, `uploadCropHeadRoom` of its height above and `uploadCropFootRoom` below. With several
+    /// people, the box holding the face nearest the selfie (under `sessionRescueMaxDistance`); no such face,
+    /// no crop. The crop is a JPEG at `uploadCropJPEGQuality` carrying the file's own camera metadata, upright;
+    /// depth data does not survive. Sent with `original: false`. A selfie, a camera shot, a Live Photo's video
+    /// and any failure go as before. Off: every library photo goes as its original file.
+    static let uploadCropEnabled = true
+    static let uploadCropWhenNarrowerThan: CGFloat = 0.6
+    static let uploadCropMaxPixels: CGFloat = 4096
+    static let uploadCropSideMargin: CGFloat = 0.15
+    static let uploadCropHeadRoom: CGFloat = 0.10
+    static let uploadCropFootRoom: CGFloat = 0.06
+    static let uploadCropJPEGQuality: CGFloat = 0.92
 
     /// Match the face before running body pose (the most expensive request), so a
     /// face at or past `gapCutCeiling` skips pose. A small face, which the final
