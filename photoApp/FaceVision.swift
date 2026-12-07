@@ -807,19 +807,22 @@ extension ViewController {
             // crop — see `uploadCropTight`.
             let full = CGRect(x: 0, y: 0, width: render.width, height: render.height)
             if Self.uploadCropEdge, let edge = crop.edge {
-                cropBox = edge == full ? nil : CGRect(x: edge.minX / full.width, y: 0, width: edge.width / full.width, height: 1)
+                cropBox = edge == full ? nil : CGRect(x: edge.minX / full.width, y: edge.minY / full.height,
+                                                     width: edge.width / full.width, height: edge.height / full.height)
                 let outcome = matchPerson(in: UIImage(cgImage: crop.image), asset: asset)
                 groupCropScale = nil
                 return outcome
             }
-            let shown = Self.uploadCropTight
+            var shown = Self.uploadCropTight
                 ? CGRect(x: crop.framed.minX - crop.framed.width * Self.uploadCropSideMargin,
                          y: crop.framed.minY - crop.framed.height * Self.uploadCropHeadRoom,
                          width: crop.framed.width * (1 + 2 * Self.uploadCropSideMargin),
                          height: crop.framed.height * (1 + Self.uploadCropHeadRoom + Self.uploadCropFootRoom))
                     .intersection(CGRect(x: 0, y: 0, width: render.width, height: render.height))
                 : crop.box
-            cropBox = CGRect(x: shown.minX / CGFloat(render.width), y: shown.minY / CGFloat(render.height),
+            // Checked, not trusted — see `GroupCrop.holdsShopper`: a box without the face and joints sends the whole photo.
+            if !GroupCrop.holdsShopper(shown, framed: crop.framed) { trace["uploadCropRefused"] = "face or joints outside the box"; shown = full }
+            cropBox = shown == full ? nil : CGRect(x: shown.minX / CGFloat(render.width), y: shown.minY / CGFloat(render.height),
                              width: shown.width / CGFloat(render.width), height: shown.height / CGFloat(render.height))
             let outcome = matchPerson(in: UIImage(cgImage: crop.image), asset: asset)
             groupCropScale = nil

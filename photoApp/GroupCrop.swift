@@ -128,7 +128,22 @@ enum GroupCrop {
         if x0 > shopperL { x0 = shopperL; moved = ", cut moved out to the shopper's box" }
         if x1 < shopperR { x1 = shopperR; moved = ", cut moved out to the shopper's box" }
         trace["edge"] = (leftCut != nil ? "others on the left" : rightCut != nil ? "others on the right" : "nobody beside") + moved
-        return CGRect(x: x0, y: 0, width: x1 - x0 + 1, height: h)
+        // Full height, or the tight box's rows — see `uploadCropEdgeFullHeight`.
+        var y0 = 0, y1 = h - 1
+        if !ViewController.uploadCropEdgeFullHeight {
+            y0 = max(0, Int(framed.minY - framed.height * ViewController.uploadCropHeadRoom))
+            y1 = min(h - 1, Int(framed.maxY + framed.height * ViewController.uploadCropFootRoom))
+        }
+        let box = CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)
+        // Checked, not trusted: the face and every read joint must sit inside; the tight box otherwise.
+        guard holdsShopper(box, framed: framed) else { trace["edge"] = "refused: face or joints outside the cut"; return nil }
+        return box
+    }
+
+    /// Whether a box that will be shown and sent holds the shopper's face and every joint read at
+    /// `jointForBox` — the framed box — so a crop can never cut into them, whatever rule drew it.
+    static func holdsShopper(_ box: CGRect, framed: CGRect) -> Bool {
+        box.insetBy(dx: -1, dy: -1).contains(framed)
     }
 
     // MARK: - Masks

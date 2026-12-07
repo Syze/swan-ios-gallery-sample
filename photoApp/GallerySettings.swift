@@ -91,8 +91,14 @@ extension ViewController {
     /// shopper's joints plus `uploadCropSideMargin` of its width: an arm around a friend, or a friend's body
     /// reaching past the shopper's shoulder, moves the cut out to the shopper's edge and keeps the slice of
     /// the friend the tight box would keep too. Bodies on both sides, or someone else's body over more than
-    /// `uploadCropEdgeOverlap` of the shopper's own columns (in front or behind): the tight box as before. Nobody's body beside at all (people too small or far behind to cross the
-    /// line): the photo goes whole. Off: the tight box for every group crop.
+    /// `uploadCropEdgeOverlap` of the shopper's own columns (in front or behind): the tight box as before.
+    /// Nobody's body beside at all (people too small or far behind to cross the line): the photo goes whole. Off: the tight box for every group crop.
+    /// `uploadCropEdgeFullHeight` on: the edge crop keeps the photo's full height (a shopper at the side of a
+    /// 3:4 photo then goes up as a strip near 1:5 tall, which the build service does not take). Off: the rows
+    /// of the tight box, `uploadCropHeadRoom` above the joints and face and `uploadCropFootRoom` below, so the
+    /// shape stays near the tight box's. Either way the box that is shown and sent is checked to hold the
+    /// shopper's face and every read joint; one that does not is refused and the tight box, or the whole
+    /// photo, goes instead (trace `uploadCropRefused`).
     static let uploadCropEnabled = true
     static let uploadCropGroupOnly = true
     static let uploadCropShown = true
@@ -101,6 +107,7 @@ extension ViewController {
     static let uploadCropEdgeBodyLine: Double = 0.12
     static let uploadCropEdgeGap: CGFloat = 0.02
     static let uploadCropEdgeOverlap: Double = 0.25
+    static let uploadCropEdgeFullHeight = false
     static let uploadCropWhenNarrowerThan: CGFloat = 0.6
     static let uploadCropMaxPixels: CGFloat = 4096
     static let uploadCropSideMargin: CGFloat = 0.15

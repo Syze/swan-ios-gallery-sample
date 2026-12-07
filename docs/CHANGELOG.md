@@ -22,7 +22,7 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ## [Unreleased]
 
-**Page and controller.** The controller update replaces `GallerySettings.swift` and `GroupCrop.swift`.
+**Page and controller.** The controller update replaces `FaceVision.swift`, `GallerySettings.swift` and `GroupCrop.swift`.
 
 ### Changed
 
@@ -33,7 +33,13 @@ onwards; those entries are kept for reference and need nothing on your side.
   shopper's edge and keeps the slice of the friend the tight box would keep too, with the full
   height and the far side as before. On the 22 group photos, 32 of 56 people with a body read
   still get an edge crop, 29 of them with the cut moved out. Trace: `edge` ends in "cut moved out to the
-  shopper's box". Controller update: yes, `GroupCrop.swift`, `GallerySettings.swift` (comment).
+  shopper's box". The edge crop also drops the full height: it keeps the tight box's rows, the head
+  room above the joints and face and the foot room below (`uploadCropEdgeFullHeight` off; on, the
+  full height), since a shopper at the side of a 3:4 photo went up as a strip near 1:5 tall, which
+  the build service refused. And the box that is shown and sent is now checked before it is kept:
+  it must hold the shopper's face and every read joint, else the tight box goes, or the whole photo
+  (trace `uploadCropRefused`), so no rule can send a cut shopper again. Controller update: yes,
+  `GroupCrop.swift`, `FaceVision.swift`, `GallerySettings.swift`.
 - **Page: unusable fronts and sides are hidden from the per-type screens.** A photo the host
   marked `usable: false` (sitting, lying down, gated, torso unread, under 0.45) was shown faded
   at the bottom and could never be pre-selected; with the user picking by hand it only
