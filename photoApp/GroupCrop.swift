@@ -75,7 +75,7 @@ enum GroupCrop {
 
         let framed = jointBox(body, face: face, in: image)
         let box = cropBox(for: framed, in: image)
-        let edge = ViewController.uploadCropEdge ? edgeBox(id: id, mask: mask, people: everyone, capHit: capHit, in: image, trace: &trace) : nil
+        let edge = ViewController.uploadCropEdge ? edgeBox(id: id, mask: mask, people: everyone, capHit: capHit, framed: framed, in: image, trace: &trace) : nil
         guard let painted = painted(image, mask: mask, people: everyone, keep: id,
                                     frame: framed.insetBy(dx: -framed.width * 0.05, dy: -framed.height * 0.05), capHit: capHit),
               let crop = painted.cropping(to: box) else { trace["why"] = "the crop could not be drawn"; return nil }
@@ -88,7 +88,7 @@ enum GroupCrop {
     /// anyone else's does; a column over `uploadCropEdgeBodyLine` is a body. With the four-person cap hit,
     /// the pixels of the people the masks could not separate count as others outside the shopper's own
     /// mask widened sideways, since that mask is rough at its edge. `trace["edge"]` says what was read.
-    static func edgeBox(id: Int, mask: [UInt8], people: [UInt8], capHit: Bool, in image: CGImage, trace: inout [String: Any]) -> CGRect? {
+    static func edgeBox(id: Int, mask: [UInt8], people: [UInt8], capHit: Bool, framed: CGRect, in image: CGImage, trace: inout [String: Any]) -> CGRect? {
         let w = image.width, h = image.height
         let line = ViewController.uploadCropEdgeBodyLine
         var own = [Int](repeating: 0, count: w), others = [Int](repeating: 0, count: w)
@@ -117,10 +117,17 @@ enum GroupCrop {
         if overlapped > ViewController.uploadCropEdgeOverlap { trace["edge"] = "middle: a body over \(Int(overlapped * 100))% of the shopper"; return nil }
         if leftCut != nil && rightCut != nil { trace["edge"] = "middle: bodies both sides"; return nil }
         let gap = Int(CGFloat(w) * ViewController.uploadCropEdgeGap)
-        let x0 = leftCut.map { $0 + gap + 1 } ?? 0, x1 = rightCut.map { $0 - gap - 1 } ?? (w - 1)
-        // Shoulder to shoulder, the cut trims the shopper's own shoulder; it must not take half of them.
-        guard x1 - x0 >= (coreR - coreL) / 2 else { trace["edge"] = "middle: the cut would take the shopper"; return nil }
-        trace["edge"] = leftCut != nil ? "others on the left" : rightCut != nil ? "others on the right" : "nobody beside"
+        var x0 = leftCut.map { $0 + gap + 1 } ?? 0, x1 = rightCut.map { $0 - gap - 1 } ?? (w - 1)
+        // The cut never takes the shopper: it stays outside the box around their joints plus the tight
+        // box's own side margin (`uploadCropSideMargin`), so an arm around a friend, or a friend's body
+        // reaching past the shopper's shoulder, moves the cut out to the shopper's edge and keeps the
+        // slice of the friend the tight box would keep too. Full height and the far side stay.
+        let keep = Int(framed.width * ViewController.uploadCropSideMargin)
+        let shopperL = max(0, Int(framed.minX) - keep), shopperR = min(w - 1, Int(framed.maxX) + keep)
+        var moved = ""
+        if x0 > shopperL { x0 = shopperL; moved = ", cut moved out to the shopper's box" }
+        if x1 < shopperR { x1 = shopperR; moved = ", cut moved out to the shopper's box" }
+        trace["edge"] = (leftCut != nil ? "others on the left" : rightCut != nil ? "others on the right" : "nobody beside") + moved
         return CGRect(x: x0, y: 0, width: x1 - x0 + 1, height: h)
     }
 

@@ -20,6 +20,39 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [Unreleased]
+
+**Page and controller.** The controller update replaces `GallerySettings.swift` and `GroupCrop.swift`.
+
+### Changed
+
+- **Controller (iOS sample): the edge crop never cuts into the shopper.** With a friend's body
+  reaching past the shopper's shoulder, or the shopper's arm around the friend, the cut fell
+  inside the shopper and took an arm. The cut now stays outside the box around the shopper's
+  joints plus the tight box's side margin (`uploadCropSideMargin` 0.15): it moves out to the
+  shopper's edge and keeps the slice of the friend the tight box would keep too, with the full
+  height and the far side as before. On the 22 group photos, 32 of 56 people with a body read
+  still get an edge crop, 29 of them with the cut moved out. Trace: `edge` ends in "cut moved out to the
+  shopper's box". Controller update: yes, `GroupCrop.swift`, `GallerySettings.swift` (comment).
+- **Page: unusable fronts and sides are hidden from the per-type screens.** A photo the host
+  marked `usable: false` (sitting, lying down, gated, torso unread, under 0.45) was shown faded
+  at the bottom and could never be pre-selected; with the user picking by hand it only
+  confused. Hidden now (`HIDE_UNUSABLE_TILES`; off shows them faded as before). Controller
+  update: no.
+
+### Fixed
+
+- **Page: the camera opened for a second selfie, or for a front or side, no longer shows a
+  zoomed preview on iPhone.** The per-type camera asks for an upright 3:4 stream; iPhone
+  reports that size in the stream's settings but delivers the frames wide (1920×1440), so
+  the upright preview cropped them to about 1.8 times and the saved shot was a wide frame
+  with the face small. The page now judges the shape from the first frame itself and, when
+  it comes wide, reopens the camera once with the sides swapped, as it already did for
+  Android from the settings (`CAMERA_PORTRAIT_RETRY_ON_FRAME`; the console and host log
+  note "frames … reopening swapped"). A selfie asked for from a per-type screen or a guide
+  opens square, as the matching selfie does, which phones answer exactly
+  (`TOPUP_SELFIE_SQUARE`); fronts and sides keep 3:4. Controller update: no.
+
 ## [1.3.32] — 2026-12-07
 
 **Page and controller.** The controller update replaces `BodyScore.swift`, `FaceVision.swift`,
@@ -115,6 +148,9 @@ onwards; those entries are kept for reference and need nothing on your side.
   `onGalleryMatchFound`. Per-type screens, the grid and the picks row alike; tile sizes do not
   change. Display only: nothing sent changes, no new request to the host. Controller update:
   yes, `LibraryScan.swift` (without it a cropped photo fills its tile like the rest).
+- **Page: each per-type screen opens at the top.** Next and Back kept the scroll position of
+  the screen before, so a long front list left the side screen half-way down. The content
+  area is scrolled back to the top when the step changes. Controller update: no.
 - **Page: the selfie screen waits for the scan.** Its tiles and Next are held until
   the scan ends, so the front and side screens are never seen while the scan runs,
   and Continue no longer stops a running scan (`SELFIE_STEP_WAITS_FOR_SCAN` on,

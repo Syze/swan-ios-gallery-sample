@@ -1185,6 +1185,18 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### Unreleased
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The camera for a second selfie, a front or a side no longer shows a zoomed
+  preview on iPhone: a wide first frame makes the page reopen the camera once
+  with the sides swapped, and a selfie asked for from a per-type screen or a
+  guide opens square like the matching selfie. Switches
+  `CAMERA_PORTRAIT_RETRY_ON_FRAME`, `TOPUP_SELFIE_SQUARE`.
+
 ### 1.3.32 — 7 December 2026
 
 **Controller:** update recommended. The host now tells the page what the user

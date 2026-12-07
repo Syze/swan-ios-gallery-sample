@@ -87,9 +87,11 @@ extension ViewController {
     /// a friend's hand on the shoulder left in — in place of the tight box. A column of the photo is a body
     /// when a person's mask fills more than `uploadCropEdgeBodyLine` of its height (an arm across a shoulder
     /// is thinner); scanning out from the shopper's centre, the first column that is someone else's body is
-    /// the cut, `uploadCropEdgeGap` of the width kept clear before it. Bodies on both sides, or someone
-    /// else's body over more than `uploadCropEdgeOverlap` of the shopper's own columns (in front or behind):
-    /// the tight box as before. Nobody's body beside at all (people too small or far behind to cross the
+    /// the cut, `uploadCropEdgeGap` of the width kept clear before it, but never inside the box around the
+    /// shopper's joints plus `uploadCropSideMargin` of its width: an arm around a friend, or a friend's body
+    /// reaching past the shopper's shoulder, moves the cut out to the shopper's edge and keeps the slice of
+    /// the friend the tight box would keep too. Bodies on both sides, or someone else's body over more than
+    /// `uploadCropEdgeOverlap` of the shopper's own columns (in front or behind): the tight box as before. Nobody's body beside at all (people too small or far behind to cross the
     /// line): the photo goes whole. Off: the tight box for every group crop.
     static let uploadCropEnabled = true
     static let uploadCropGroupOnly = true
