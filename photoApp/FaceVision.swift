@@ -181,31 +181,54 @@ extension ViewController {
 
     // MARK: - iCloud candidate checks
 
+    /// What a thumbnail or small copy looked like to the iCloud shape tests, with the reason
+    /// for the scan report (`why`) and the numbers behind it.
+    struct ShapeRead {
+        let passes: Bool
+        let why: String
+        /// Faces found (selfie shape) or people found (full-length shape), bystanders included.
+        let found: Int
+        /// The widest face's share of the width (selfie shape) or the tallest person's share
+        /// of the height (full-length shape).
+        let size: CGFloat
+    }
+
     /// Whether a thumbnail shows one face filling the frame, the shape of a selfie,
     /// by the same rules as the real selfie gate (`bystanderRatio`, `selfieFaceRatio`).
-    func isSelfieShaped(_ image: UIImage) -> Bool {
-        guard let cgImage = image.cgImage else { return false }
+    func isSelfieShaped(_ image: UIImage) -> Bool { selfieShape(image).passes }
+
+    func selfieShape(_ image: UIImage) -> ShapeRead {
+        guard let cgImage = image.cgImage else { return ShapeRead(passes: false, why: "unreadable", found: 0, size: 0) }
         let request = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cgImage: cgImage, orientation: Self.cgOrientation(image.imageOrientation), options: [:])
             .perform([request])
-        guard let faces = request.results, !faces.isEmpty else { return false }
+        guard let faces = request.results, !faces.isEmpty else { return ShapeRead(passes: false, why: "no face", found: 0, size: 0) }
         let mainWidth = faces.map(\.boundingBox.width).max() ?? 0
+        let ratio = Self.faceRatio(boxWidth: mainWidth, in: cgImage)
         let company = faces.filter { $0.boundingBox.width >= mainWidth * Self.bystanderRatio }
-        return company.count == 1 && Self.faceRatio(boxWidth: mainWidth, in: cgImage) >= Self.selfieFaceRatio
+        let size = String(format: "%.2f", ratio)
+        if company.count != 1 { return ShapeRead(passes: false, why: "\(company.count) faces", found: faces.count, size: ratio) }
+        if ratio < Self.selfieFaceRatio { return ShapeRead(passes: false, why: "face \(size) of the width, under \(Self.selfieFaceRatio)", found: faces.count, size: ratio) }
+        return ShapeRead(passes: true, why: "one face \(size) of the width", found: faces.count, size: ratio)
     }
 
     /// Whether a thumbnail shows one person standing tall in the frame, the shape of a
     /// full-length photo. Whose body it is, the download and the face match decide.
-    func isFullLengthShaped(_ image: UIImage) -> Bool {
-        guard let cgImage = image.cgImage else { return false }
+    func isFullLengthShaped(_ image: UIImage) -> Bool { fullLengthShape(image).passes }
+
+    func fullLengthShape(_ image: UIImage) -> ShapeRead {
+        guard let cgImage = image.cgImage else { return ShapeRead(passes: false, why: "unreadable", found: 0, size: 0) }
         let request = VNDetectHumanRectanglesRequest()
         request.upperBodyOnly = false
         try? VNImageRequestHandler(cgImage: cgImage, orientation: Self.cgOrientation(image.imageOrientation), options: [:])
             .perform([request])
-        guard let people = request.results, !people.isEmpty else { return false }
+        guard let people = request.results, !people.isEmpty else { return ShapeRead(passes: false, why: "nobody found", found: 0, size: 0) }
         let tallest = people.map(\.boundingBox.height).max() ?? 0
         let company = people.filter { $0.boundingBox.height >= tallest * Self.bystanderRatio }
-        return company.count == 1 && tallest >= Self.cloudPersonHeight
+        let size = String(format: "%.2f", tallest)
+        if company.count != 1 { return ShapeRead(passes: false, why: "\(company.count) people", found: people.count, size: tallest) }
+        if tallest < Self.cloudPersonHeight { return ShapeRead(passes: false, why: "person \(size) of the height, under \(Self.cloudPersonHeight)", found: people.count, size: tallest) }
+        return ShapeRead(passes: true, why: "one person \(size) of the height", found: people.count, size: tallest)
     }
 
     /// Second look at a candidate on its small copy before the full download: at
@@ -219,8 +242,8 @@ extension ViewController {
         let faceCount = faces.results?.count ?? 0
         let faceRatio = faces.results?.map(\.boundingBox.width).max() ?? 0
         guard faceCount <= 1 else { return (false, "\(faceCount) faces", faceRatio) }
-        let shaped = kind == "selfie" ? isSelfieShaped(image) : isFullLengthShaped(image)
-        return (shaped, shaped ? "\(faceCount) face" : "\(faceCount) face, not one standing person", faceRatio)
+        let shape = kind == "selfie" ? selfieShape(image) : fullLengthShape(image)
+        return (shape.passes, shape.passes ? "\(faceCount) face" : "\(faceCount) face, not one standing person: \(shape.why)", faceRatio)
     }
 
     // MARK: - Selfie check
@@ -779,7 +802,16 @@ extension ViewController {
             guard let crop = timed("groupCrop", { GroupCrop.shopper(in: render, face: faces[shopper].boundingBox,
                                                                     faces: faces.map(\.boundingBox), trace: &trace) }) else { return nil }
             groupCropScale = CGFloat(max(asset.pixelWidth, asset.pixelHeight)) / CGFloat(max(render.width, render.height))
-            // Tight: the joint box with the upload margins, not the 3:4 scoring crop — see `uploadCropTight`.
+            // Edge: the photo cut on the one side the others stand — see `uploadCropEdge`; the whole photo
+            // when nobody's body is beside. Tight: the joint box with the upload margins, not the 3:4 scoring
+            // crop — see `uploadCropTight`.
+            let full = CGRect(x: 0, y: 0, width: render.width, height: render.height)
+            if Self.uploadCropEdge, let edge = crop.edge {
+                cropBox = edge == full ? nil : CGRect(x: edge.minX / full.width, y: 0, width: edge.width / full.width, height: 1)
+                let outcome = matchPerson(in: UIImage(cgImage: crop.image), asset: asset)
+                groupCropScale = nil
+                return outcome
+            }
             let shown = Self.uploadCropTight
                 ? CGRect(x: crop.framed.minX - crop.framed.width * Self.uploadCropSideMargin,
                          y: crop.framed.minY - crop.framed.height * Self.uploadCropHeadRoom,

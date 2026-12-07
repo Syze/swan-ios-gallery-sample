@@ -82,10 +82,23 @@ extension ViewController {
     /// `uploadCropTight` on: the shown and sent crop is the box around the shopper's joints and face, widened by
     /// `uploadCropSideMargin` of its width each side, `uploadCropHeadRoom` above and `uploadCropFootRoom` below.
     /// Off: the scoring crop itself, which is widened toward 3:4 and so takes in more of the people beside.
+    /// `uploadCropEdge` on: when every other body stands on one side of the shopper, the shown and sent crop
+    /// is the photo cut at that side only — full height, out to the far edge, the view and the ground kept,
+    /// a friend's hand on the shoulder left in — in place of the tight box. A column of the photo is a body
+    /// when a person's mask fills more than `uploadCropEdgeBodyLine` of its height (an arm across a shoulder
+    /// is thinner); scanning out from the shopper's centre, the first column that is someone else's body is
+    /// the cut, `uploadCropEdgeGap` of the width kept clear before it. Bodies on both sides, or someone
+    /// else's body over more than `uploadCropEdgeOverlap` of the shopper's own columns (in front or behind):
+    /// the tight box as before. Nobody's body beside at all (people too small or far behind to cross the
+    /// line): the photo goes whole. Off: the tight box for every group crop.
     static let uploadCropEnabled = true
     static let uploadCropGroupOnly = true
     static let uploadCropShown = true
     static let uploadCropTight = true
+    static let uploadCropEdge = true
+    static let uploadCropEdgeBodyLine: Double = 0.12
+    static let uploadCropEdgeGap: CGFloat = 0.02
+    static let uploadCropEdgeOverlap: Double = 0.25
     static let uploadCropWhenNarrowerThan: CGFloat = 0.6
     static let uploadCropMaxPixels: CGFloat = 4096
     static let uploadCropSideMargin: CGFloat = 0.15
@@ -547,6 +560,17 @@ extension ViewController {
     /// A depth over this share of the torso length is not a body (the row ran into something beside it); the
     /// usual read stands then.
     static let profileTorsoDepthMax: Double = 0.90
+    /// On, a forearm held behind the back (or out in front) in a profile is cut from the depth rows: an arm
+    /// whose wrist, or elbow when the wrist is unseen, sits `profileArmBehindOffset` torso lengths or more
+    /// from the neck-to-hip line sticks out of the torso's silhouette, so its band is left out of the depth
+    /// read, as the arm bands are left out of the width read. The near arm hanging at the side stays
+    /// (its wrist is within the torso's outline) and its depth reads as before. Off, the whole silhouette is
+    /// the depth, and a hand behind the back reads as a loose torso.
+    static let profileArmBehindCut = true
+    static let profileArmBehindOffset: Double = 0.30
+    /// The cut forearm's band, as a multiple of the usual arm band: a hand pressed to the back pulls the shirt
+    /// out with it, so the band is wider than the arm itself.
+    static let profileArmBehindBand: Double = 1.3
     /// On, a side whose face reads between the cut and `sessionRescueMaxDistance` is still taken as the shopper when a
     /// sure match (`sessionRescueAnchorDistance` or under) was taken within `sessionRescueWindowSeconds` of it in the
     /// same outfit (torso colour within `sessionRescueOutfitDeltaE`): a profile the face model cannot place, from the

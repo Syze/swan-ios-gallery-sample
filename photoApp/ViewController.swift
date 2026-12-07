@@ -104,6 +104,15 @@ final class ViewController: UIViewController {
     let scanReport = ScanReport()
     var webReadyWatchdog: DispatchWorkItem?
     var isLimitedAccess = false
+    /// How often the page asked for the limited-library picker this run, and how often the ask was
+    /// refused because something was already presented. Both go into the scan summary and the report.
+    var pickMoreOpened = 0
+    var pickMoreBlocked = 0
+    /// What the user granted for the photo library, as the page and the scan report see it: "full",
+    /// "limited" or "denied"; and whether the system prompt was shown this time. Set when the scan asks.
+    var photoAccess = "full"
+    var photoAccessPrompted = false
+    var photoAccessPayload: [String: Any] { ["level": photoAccess, "prompted": photoAccessPrompted] }
     /// The selfie's face vector, which every library face is compared with.
     var referenceEmbedding: [Float]?
 
@@ -247,7 +256,7 @@ final class ViewController: UIViewController {
     /// margin fetches the bigger copy straight away.
     static let cloudFaceEstimateMargin: CGFloat = 1.25
     /// A lone person at least this share of the thumbnail's height is a full-length candidate.
-    static let cloudPersonHeight: CGFloat = 0.6
+    static let cloudPersonHeight: CGFloat = 0.4
 
     /// True when online. Mobile data and Low Data Mode are allowed; the caps limit the cost.
     static var cloudDownloadsAllowed: Bool {
@@ -586,7 +595,16 @@ extension ViewController: WKScriptMessageHandler {
             }
 
         case "GALLERY_PICK_MORE":
-            // Reopens iOS's limited-library picker so the user can share more photos.
+            // Reopens iOS's limited-library picker so the user can share more photos. One presentation at a
+            // time: with iOS's own limited-access alert or an earlier picker still up, a second present
+            // would throw and end the app, so the ask is refused and reported instead.
+            if presentedViewController != nil {
+                pickMoreBlocked += 1
+                sendToWeb(["type": "onGalleryPickMore", "payload": ["state": "blocked", "reason": "already_presenting"]])
+                break
+            }
+            pickMoreOpened += 1
+            sendToWeb(["type": "onGalleryPickMore", "payload": ["state": "opened"]])
             PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: self) { [weak self] added in
                 guard let self = self, !added.isEmpty else { return }
                 // The page still holds the selfie, so telling it to scan again is enough.

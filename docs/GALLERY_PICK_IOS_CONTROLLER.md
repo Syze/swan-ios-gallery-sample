@@ -25,7 +25,6 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `FaceCover.swift` | Reads what covers a selfie's face (hairline band, jaw band, face oval) from a face crop. |
 | `BodyScore.swift` | Scores a front or side photo on the body: how well the clothes show the shape of the torso, legs and arms, the pose, the sharpness, and the outfit colour. |
 | `BodyObjects.swift` | Finds bags, umbrellas, bicycles and furniture that may cover the body. |
-| `GroupCrop.swift` | Crops a photo with other people in it to the shopper, the others painted out, so it can be scored as a photo of one person. |
 | `ScanStore.swift` | Keeps what the scan learned about each photo between scans, on the phone only. |
 | `FaceModels/FaceRecognitionSFace.mlpackage` | The face recognition model, 9.3 MB, Core ML format. |
 | `FaceModels/face_landmarker.task` | The expression model, 3.7 MB. |
@@ -33,6 +32,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `FaceModels/efficientdet_lite0.tflite` | The object model, 4.6 MB. Must be a member of the app target. |
 | `PrivacyInfo.xcprivacy` | Apple's privacy manifest, listing the system APIs the code calls and why. |
 | `Podfile` entry `pod 'MediaPipeTasksVision', '0.10.21'` | The framework that runs the expression, face cover and object models. |
+| Link `PhotosUI.framework` | The limited-access picker. Must be linked by the app target (Link Binary With Libraries, or `-framework PhotosUI`): the import alone does not link it, and without it the picker call ends the app. |
 
 ## What is used, and its licence
 
@@ -75,13 +75,8 @@ Every step of finding and filtering photos is on the device:
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or
    an animal beside the shopper (`animalBesideDrops`),
-   faces too small, and photos that are not head to toe are dropped here. Two
-   exceptions. A photo with other people in it, where exactly one of up to four faces is
-   the shopper's, is cropped to the shopper with the others painted out (`groupCropEnabled`,
-   `GroupCrop.swift`) and the crop goes through the same gates and scores as a photo of one
-   person; the full photo is what the page shows and uploads. Vision's masks give the
-   shopper's outline; a mask holding two faces, no body on the face, or someone else over the
-   torso or legs (`groupCropCoveredLine`) leaves the photo out as before. And a side cut at the knee (head, both knees, no ankle, shoulders
+   faces too small, and photos that are not head to toe are dropped here. One
+   exception: a side cut at the knee (head, both knees, no ankle, shoulders
    turned) passes as a knee-length side and is sent with `kneeUp: true`, which
    the page picks only when no head-to-toe side is left (`kneeLengthSidesEnabled`);
    fronts and three-quarters must be head to toe. Each remaining photo is sorted by shape: a selfie is
@@ -196,14 +191,17 @@ Only when the user taps Build, and only to Swan's servers:
   with other people in it, scored from the shopper's crop, goes as that crop
   instead (`uploadCropEnabled`, `uploadCropGroupOnly`): the box the scan decided
   at match time, cut from the full-size file, as a JPEG with the file's camera
-  metadata, without its depth data. The grid tile and the full view show the same
+  metadata, without its depth data. With the others all on one side of the
+  shopper, the box is the photo cut at that side only, full height with the view
+  kept (`uploadCropEdge`); otherwise the tight box around the shopper. The grid tile and the full view show the same
   crop (`uploadCropShown`), so what the user picked is what goes up.
 - The selfie taken in the flow.
 - The user's email and the brand token, to register the uploads.
 - With each photo, its role (selfie, front, side, full length), which the
   phone worked out.
 
-Analytics events carry counts, timings and the scan summary (how many photos
+Analytics events carry counts, timings, the photo-library permission the user
+granted (full, limited or denied) and the scan summary (how many photos
 fell to each rule). They never carry images, face data, scores per photo or
 photo identifiers.
 

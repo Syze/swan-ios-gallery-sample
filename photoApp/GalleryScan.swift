@@ -22,7 +22,8 @@ extension ViewController {
 
         // Show the photo-access prompt now, while the reference is built behind it.
         // `requestAccessAndScan` asks again later; by then the answer is known.
-        if PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined {
+        photoAccessPrompted = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .notDetermined
+        if photoAccessPrompted {
             PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in }
         }
 
@@ -125,6 +126,14 @@ extension ViewController {
         PHPhotoLibrary.requestAuthorization(for: .readWrite) { [weak self] status in
             DispatchQueue.main.async {
                 guard let self = self else { return }
+                // The level goes to the page as `onGalleryPhotoAccess` before any scan work, and into the
+                // scan-complete payload and the report as `access`.
+                switch status {
+                case .authorized: self.photoAccess = "full"
+                case .limited: self.photoAccess = "limited"
+                default: self.photoAccess = "denied"
+                }
+                self.sendToWeb(["type": "onGalleryPhotoAccess", "payload": self.photoAccessPayload])
                 switch status {
                 case .authorized:
                     self.isLimitedAccess = false
@@ -136,7 +145,7 @@ extension ViewController {
                     self.scanAssets(monthsBack: monthsBack)
                 default:
                     self.sendToWeb(["type": "onGalleryScanComplete",
-                                    "payload": ["assetIds": [], "denied": true]])
+                                    "payload": ["assetIds": [], "denied": true, "access": self.photoAccessPayload]])
                 }
             }
         }

@@ -952,6 +952,8 @@ extension ViewController {
         lastReferenceQuality = nil
         referenceEmbedding = nil
         isLimitedAccess = false
+        pickMoreOpened = 0
+        pickMoreBlocked = 0
         // Cleared with the reference face: every verdict here was reached against it.
         ScanAnalysisStore.removeAll()
     }

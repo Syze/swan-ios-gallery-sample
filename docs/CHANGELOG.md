@@ -20,6 +20,115 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.32] — 2026-12-07
+
+**Page and controller.** The controller update replaces `BodyScore.swift`, `FaceVision.swift`,
+`GalleryPhotos.swift`, `GalleryScan.swift`, `GallerySettings.swift`, `GroupCrop.swift`,
+`LibraryScan.swift`, `ScanReport.swift`, `ScanStore.swift` and `ViewController.swift`, and adds the Info.plist key
+`PHPhotoLibraryPreventAutomaticLimitedAccessAlert`.
+
+### Added
+
+- **Controller (iOS sample): "Load more photos" under limited access no longer ends the
+  app.** The picker call, `presentLimitedLibraryPicker(from:completionHandler:)`, is an
+  extension on `PHPhotoLibrary` from the `PhotosUI` framework. The source imports
+  `PhotosUI`, but Swift links a framework only when one of its own symbols is used, and
+  an extension method is not one, so the project never linked it; at run time the call
+  threw `unrecognized selector` on the main thread and the app ended, seen by testers as
+  a freeze. The project now links `PhotosUI` (`-framework PhotosUI` in Other Linker
+  Flags, both schemes); an app that copies the Swift files must link it too. Also: the
+  host refuses to present the picker while another sheet or alert is still up, and
+  tells the page (`onGalleryPickMore` `{ state: "blocked", reason }`), reporting each
+  picker it does open (`state: "opened"`); the page records `pick_more_blocked` and
+  `pick_more_opened`, and the scan summary and report carry `pickMoreOpened` and
+  `pickMoreBlocked`. The app sets `PHPhotoLibraryPreventAutomaticLimitedAccessAlert`
+  so iOS's own "Select More Photos / Keep Current Selection" alert is not shown; the
+  page's button is the one way to add photos.
+  Controller update: yes, `ViewController.swift`, `GalleryPhotos.swift`,
+  `LibraryScan.swift`, the Info.plist key and the `PhotosUI` link.
+- **Controller (iOS sample): a hand behind the back no longer reads a profile as a loose
+  garment** (`profileArmBehindCut`, `profileArmBehindOffset` 0.30, `profileArmBehindBand` 1.3).
+  A true profile reads its torso from the body's depth, the whole silhouette at the torso rows.
+  A forearm held behind the back, or out in front, sits inside that silhouette, so it was counted
+  as depth and the photo was filtered as loose (torso fit 0). Now an arm whose wrist sits 0.3
+  torso lengths or more from the neck-to-hip line has its forearm band, 1.3 times the usual arm
+  band since a hand pressed to the back pulls the shirt out with it, left out of the depth rows,
+  as the arm bands are left out of the width read; the near arm hanging at the side is inside
+  the outline and stays. A 90° profile with a hand behind the back, read loose at depth 0.72
+  before, reads 0.51 (fitted, Tier A). On the labelled sets, 784 photos: 4 standing people with
+  arms forward or out move from loose to fitted (one of them a hoodie the backend labels loose),
+  3 move from Tier B to A, and 2 bent 37° into a dishwasher (already flagged as leaning) move
+  from A to B; no other verdict changes. The report's body readings add `armBehind`.
+  Controller update: yes, `GallerySettings.swift`, `BodyScore.swift`.
+- **Controller (iOS sample): a shopper at the edge of a group is sent with the view, not a tight
+  box** (`uploadCropEdge`, `uploadCropEdgeBodyLine` 0.12, `uploadCropEdgeGap` 0.02,
+  `uploadCropEdgeOverlap` 0.25). When every other body in a group photo stands on one side of
+  the shopper, the shown and sent crop is now the photo cut at that side only: full height, out
+  to the far edge, the ground and the view kept, a friend's hand on the shoulder left in. A
+  column of the photo counts as a body when a person's mask fills more than 0.12 of its height,
+  so an arm across a shoulder is not a body; scanning out from the shopper's centre, the first
+  column that is someone else's body is the cut, with 0.02 of the width kept clear before it.
+  Bodies on both sides, or a body over more than a quarter of the shopper's own columns (someone
+  in front or behind), keep the tight box of 1.3.30. With five or more people, the ones Vision
+  could not separate count as bodies too. Nobody's body beside at all (people too small or far
+  behind to cross the line) sends the photo whole. Read from the masks the group route already
+  has, about 5 ms a photo on a Mac. On 22 group photos with 61 faces: 36 edge crops, 25 tight.
+  `trace["groupCrop"]["edge"]` in the scan report says what was read. Controller update: yes,
+  `GallerySettings.swift`, `GroupCrop.swift`, `FaceVision.swift`.
+- **Controller (iOS sample): iCloud-only photos are downloaded for a person 0.4 of the frame
+  tall, not 0.6, and the report says why a thumbnail was refused** (`cloudPersonHeight` 0.4).
+  A photo with no copy on the phone is judged on the 120 px thumbnail the phone keeps, and was
+  downloaded only when one person stood at least 0.6 of the frame tall; the scan's own body gate
+  accepts a span of 0.4, so about half of good full-length photos never left iCloud (on 730
+  labelled head-to-toe photos the old line passed 56%, the new one 89%; one client's library
+  had 1753 of 2701 photos refused this way, among them a 45° side the limited-access scan then
+  matched and picked). The download caps are unchanged. The trail entry `noImage:thumbnail`
+  now carries `thumbPx`, `people`, `tallest` and `faces` and its `why` names the reason (nobody
+  found, several people, a person under the line, no face), `cloudPreviewRejected` names the
+  reason the same way, and the summary adds `cloudThumbnailOut { nobody, several, short }`.
+  The scan store's `cloudThumbnail` and `cloudSmallCopy` records now carry the gate values they
+  were judged with and go stale on their own when those change, so no `rulesVersion` bump is
+  needed: on the first scan after this update every iCloud skip is judged again on its
+  thumbnail, downloaded if it now passes, and matched; stored candidates and the other
+  verdicts are kept. Controller update: yes, `ViewController.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ScanStore.swift`.
+- **The photo-library permission is reported.** The host sends `onGalleryPhotoAccess
+  { level, prompted }` once it has asked and before any scan work: `level` is `full`,
+  `limited` (Select Photos) or `denied`, and `prompted` says whether the system prompt
+  was shown this time or the answer was already on file. The page records it as the
+  `photo_access` event and shows nothing. The same `access` object rides on
+  `onGalleryScanComplete`, so the scan report carries it, and the scan summary adds
+  `photoAccess` and `photoAccessPrompted`. Before this, the level could only be read
+  back from `limited` on `scan_complete` and `denied` on `scan_failed`, after the scan.
+  Controller update: yes, `GalleryScan.swift`, `LibraryScan.swift`, `ScanReport.swift`,
+  `ViewController.swift`.
+
+### Changed
+
+- **Page and controller: photos fill their tiles, and a cropped photo sits on a blurred fill.**
+  Tiles showed each photo whole on white, so a 3:4 photo in a 4:5 tile had bars at the sides
+  and a cropped group photo (tall and narrow, 1.3.30) had wide ones. Now a photo fills its tile
+  edge to edge, trimmed 3% at the top and bottom when its shape differs, as a camera shot
+  already did. A photo the controller shows and sends as its crop is instead shown whole over
+  the same thumbnail drawn once more behind it, stretched to the tile, blurred 6 px and dimmed
+  to 70% (`BLUR_TILE_FILL`); for that the match carries `cropped: true` on
+  `onGalleryMatchFound`. Per-type screens, the grid and the picks row alike; tile sizes do not
+  change. Display only: nothing sent changes, no new request to the host. Controller update:
+  yes, `LibraryScan.swift` (without it a cropped photo fills its tile like the rest).
+- **Page: the selfie screen waits for the scan.** Its tiles and Next are held until
+  the scan ends, so the front and side screens are never seen while the scan runs,
+  and Continue no longer stops a running scan (`SELFIE_STEP_WAITS_FOR_SCAN` on,
+  `CONTINUE_STOPS_SCAN` off; the `scan_stopped_by_continue` event stays defined but
+  does not fire). The pre-selected front and side picks can be unticked and swapped
+  for another of their type, like the selfie (`LOCK_PRESELECTED_BODY` off; the
+  `lockedPickNotice` line is not shown). Controller update: no.
+- **Page: a "Load more photos" pass locks the picker like the first scan.** The
+  progress bar and count show, tiles, Next and Continue are held until the pass
+  ends, and the screen then returns as it was with the new photos merged in
+  (`LOAD_MORE_LOCKS_PICKER`). Photos judged earlier are not scanned again; the
+  pre-selection fills only empty slots from the new photos and never swaps a tick.
+  Controller update: no.
+
 ## [1.3.30] — 2026-12-04
 
 **Page and controller.** The controller update replaces `GallerySettings.swift`,

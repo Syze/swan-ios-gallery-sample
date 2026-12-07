@@ -99,6 +99,8 @@ final class LibraryScan {
     private let cloudCap: Int
     private let cloudQueue: OperationQueue
     private var cloudPreviewOut = 0
+    /// iCloud-only photos skipped on their thumbnail, by reason: nobody, several, short, noFace — for the summary.
+    private var cloudThumbnailOut: [String: Int] = [:]
     private var cloudOnly = 0
     // Second head-to-toe checks at the larger render — see `lastBodyRetry`.
     private var bodyRetried = 0
@@ -262,7 +264,7 @@ final class LibraryScan {
     }
 
     /// One `onGalleryMatchFound` payload: the match itself, then its score and score fields when it has them.
-    private static func matchPayload(id: String, type: PhotoType, isFullBody: Bool, kneeUp: Bool = false, distance: Float, dupGroup: String,
+    private static func matchPayload(id: String, type: PhotoType, isFullBody: Bool, kneeUp: Bool = false, cropped: Bool = false, distance: Float, dupGroup: String,
                                      rescored: Bool = false, done: Int, total: Int,
                                      score: Float?, fields: [String: Any]?) -> [String: Any] {
         var payload: [String: Any] = ["assetId": id,
@@ -270,6 +272,8 @@ final class LibraryScan {
                                       "isFullBody": isFullBody,
                                       // A knee-length side; the page picks it only when no head-to-toe photo is left.
                                       "kneeUp": kneeUp,
+                                      // Shown and sent as its crop — see `uploadCropEnabled`; the page fills the tile behind it.
+                                      "cropped": cropped,
                                       // Lower is closer; the page falls back to
                                       // it when no score is sent.
                                       "distance": distance,
@@ -521,7 +525,7 @@ final class LibraryScan {
                     heldIds.append(asset.localIdentifier)
                 } else {
                     sendOnMain(["type": "onGalleryMatchFound",
-                                "payload": Self.matchPayload(id: asset.localIdentifier, type: type, isFullBody: body.isHeadToToe, kneeUp: body.kneeUp,
+                                "payload": Self.matchPayload(id: asset.localIdentifier, type: type, isFullBody: body.isHeadToToe, kneeUp: body.kneeUp, cropped: controller?.lastCropBox != nil,
                                                              distance: distance, dupGroup: dupGroup, done: max(n, localDone) + cloudSettled, total: total + cloudQueued,
                                                              score: museScore?.value, fields: scoreFields)])
                 }
@@ -646,8 +650,11 @@ final class LibraryScan {
         }
         // A thumbnail shaped like a selfie or a lone standing person is worth a
         // download, started now within the caps and the ceiling. Anything else is skipped.
-        if let thumb = controller?.lastLoadThumbnail,
-           let kind: String = (controller?.isSelfieShaped(thumb) == true ? "selfie" : (controller?.isFullLengthShaped(thumb) == true ? "full-length" : nil)) {
+        let thumb = controller?.lastLoadThumbnail
+        let selfieShape = thumb.flatMap { controller?.selfieShape($0) }
+        let fullShape = thumb.flatMap { controller?.fullLengthShape($0) }
+        if let thumb,
+           let kind: String = (selfieShape?.passes == true ? "selfie" : (fullShape?.passes == true ? "full-length" : nil)) {
             cloudCandidates += 1
             if kind == "selfie" { cloudSelfieCandidates += 1 } else { cloudFullCandidates += 1 }
             let started = cloudStartedSelfie + cloudStartedFull
@@ -694,11 +701,23 @@ final class LibraryScan {
             }
             return
         }
-        self.note(asset, "noImage:thumbnail", ["why": "iCloud-only and the thumbnail looks like neither a selfie nor a lone standing person, so it was never downloaded"])
+        // The reason, for the report: what the full-length test saw (nobody, several people, a
+        // person under the line) and what the selfie test saw, with the thumbnail's size.
+        var fields: [String: Any] = ["why": "iCloud-only and the thumbnail looks like neither a selfie nor a lone standing person, so it was never downloaded"]
+        if let thumb, let fullShape, let selfieShape {
+            fields["why"] = (fields["why"] as! String) + " — \(fullShape.why); \(selfieShape.why)"
+            fields["thumbPx"] = Int(max(thumb.size.width, thumb.size.height) * thumb.scale)
+            fields["people"] = fullShape.found
+            fields["tallest"] = (fullShape.size * 100).rounded() / 100
+            fields["faces"] = selfieShape.found
+            let reason = fullShape.found == 0 ? "nobody" : fullShape.found > 1 ? "several" : "short"
+            cloudThumbnailOut[reason, default: 0] += 1
+        }
+        self.note(asset, "noImage:thumbnail", fields)
         noImage += 1
-        // A thumbnail that failed the shape test fails it next time
-        // too; a photo with no thumbnail at all is tried again.
-        if note.hasPrefix("in iCloud"), controller?.lastLoadThumbnail != nil { remember(asset, .cloudThumbnail) }
+        // A thumbnail that failed the shape test fails it next time too, until the gate
+        // values change — see `ScanStore.cloudGate`; a photo with no thumbnail at all is tried again.
+        if note.hasPrefix("in iCloud"), thumb != nil { remember(asset, .cloudThumbnail, note: fullShape?.why) }
     }
 
     // MARK: - iCloud pass
@@ -1025,6 +1044,7 @@ final class LibraryScan {
             func storedPayload(_ id: String, _ score: MatchScore, rescored: Bool) -> [String: Any] {
                 Self.matchPayload(id: id, type: score.type, isFullBody: ScanAnalysisStore.analysis(for: id)?.body.isHeadToToe ?? true,
                                   kneeUp: ScanAnalysisStore.analysis(for: id)?.body.kneeUp ?? false,
+                                  cropped: ScanAnalysisStore.analysis(for: id)?.crop != nil,
                                   distance: score.distance, dupGroup: dupGroups[id] ?? id, rescored: rescored,
                                   done: total + cloudSettled, total: total + cloudQueued, score: score.score, fields: score.breakdown)
             }
@@ -1047,6 +1067,7 @@ final class LibraryScan {
                                                // end-of-scan gate withdrew.
                                                "dropped": gapDropped + eyeDropped + blurDropped,
                                                "limited": controller?.isLimitedAccess ?? false,
+                                               "access": controller?.photoAccessPayload ?? [:],
                                                // What the scan could not look at, for
                                                // analytics — the page shows none of it.
                                                "skipped": ["inCloud": cloudOnly,
@@ -1068,6 +1089,10 @@ final class LibraryScan {
         summary["total"] = total
         summary["monthsBack"] = monthsBack
         summary["limited"] = controller?.isLimitedAccess ?? false
+        summary["photoAccess"] = controller?.photoAccess ?? "full"
+        summary["photoAccessPrompted"] = controller?.photoAccessPrompted ?? false
+        summary["pickMoreOpened"] = controller?.pickMoreOpened ?? 0
+        summary["pickMoreBlocked"] = controller?.pickMoreBlocked ?? 0
         summary["noImage"] = noImage
         summary["skippedShape"] = skippedShape
         summary["earlyNoMatch"] = earlyNoMatch
@@ -1151,6 +1176,7 @@ final class LibraryScan {
         summary["cloudFullLength"] = cloudFullCandidates
         summary["cloudOnMobile"] = ViewController.cloudOnMobile
         summary["cloudPreviewOut"] = cloudPreviewOut
+        if !cloudThumbnailOut.isEmpty { summary["cloudThumbnailOut"] = cloudThumbnailOut }
         summary["cloudLargerDownloads"] = controller?.cloudLargerDownloads ?? 0
         summary["cloudDownloaded"] = cloudDownloaded
         summary["cloudFailed"] = cloudFailed

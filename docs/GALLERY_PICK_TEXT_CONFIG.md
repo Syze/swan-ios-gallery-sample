@@ -375,11 +375,12 @@ its `of` come from the scan and stay as they are; an empty piece leaves no extra
 | `lockedPickNotice` | We keep this one — it's the clearest {shot} photo we found. |
 
 `pickedSubHeadingTitle` replaces `subHeadingTitle` once the scan has filled
-every slot and locked the front and side picks; `pickedPartialSubHeadingTitle`
+every slot; `pickedPartialSubHeadingTitle`
 when it filled only some (`{found}` and `{needed}` are counts, `{missing}` the
 shots still needed, such as "1 front, 2 sides"). `lockedPickNotice` is the line
-shown when a locked front or side is tapped; `{shot}` is "front" or "side". Only
-Tier A picks are locked; a Tier B pick can be unticked.
+shown when a locked front or side is tapped; `{shot}` is "front" or "side". No
+pick is locked in the current build (`LOCK_PRESELECTED_BODY` off), so the line is
+not shown; every pick can be unticked.
 
 `loadMoreButtonText` is one label for one idea, get me more photos: behind it
 the flow either reopens the system picker or searches further back, and

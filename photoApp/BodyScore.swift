@@ -203,6 +203,23 @@ struct BodyScore {
             let p = CGPoint(x: x, y: y)
             return armSegments.contains { distToSeg(p, $0.0, $0.1) < armR }
         }
+        // A forearm held away from the torso in a profile (behind the back, or out in front) — see
+        // `profileArmBehindCut`: cut from the depth rows, so it is not read as the body's depth.
+        var behindSegments: [(CGPoint, CGPoint)] = []
+        if ViewController.profileArmBehindCut {
+            func centreX(at y: CGFloat) -> CGFloat {
+                let dy = root.y - neck.y
+                return abs(dy) > 1 ? neck.x + (root.x - neck.x) * (y - neck.y) / dy : neck.x
+            }
+            for (e, wr) in [(lE, lW), (rE, rW)] {
+                guard let tip = wr ?? e, abs(Double(tip.x - centreX(at: tip.y))) >= ViewController.profileArmBehindOffset * torsoLen else { continue }
+                if let e, let wr { behindSegments.append((e, wr)) }
+            }
+        }
+        func inBehindBand(_ x: Int, _ y: Int) -> Bool {
+            let p = CGPoint(x: x, y: y)
+            return behindSegments.contains { distToSeg(p, $0.0, $0.1) < armR * ViewController.profileArmBehindBand }
+        }
 
         // The face's skin colour, in rg chromaticity, for the skin share.
         var skinRG: (Float, Float)?
@@ -233,12 +250,12 @@ struct BodyScore {
             for k in 0..<Self.outlineBand { inside += lum(xi - dir * k, y); outside += lum(xi + dir * (k + 1), y) }
             return abs(inside - outside) / Float(Self.outlineBand)
         }
-        func run(y: Int, cx: Int, minX: Int = 0, maxX: Int? = nil, cutArms: Bool) -> Run? {
+        func run(y: Int, cx: Int, minX: Int = 0, maxX: Int? = nil, cutArms: Bool, cutBehind: Bool = false) -> Run? {
             guard y >= 0, y < h, on(cx, y) else { return nil }
             let maxX = maxX ?? (w - 1)
             var l = cx, r = cx
-            while l - 1 >= minX && on(l - 1, y) && !(cutArms && inArmBand(l - 1, y)) { l -= 1 }
-            while r + 1 <= maxX && on(r + 1, y) && !(cutArms && inArmBand(r + 1, y)) { r += 1 }
+            while l - 1 >= minX && on(l - 1, y) && !(cutArms && inArmBand(l - 1, y)) && !(cutBehind && inBehindBand(l - 1, y)) { l -= 1 }
+            while r + 1 <= maxX && on(r + 1, y) && !(cutArms && inArmBand(r + 1, y)) && !(cutBehind && inBehindBand(r + 1, y)) { r += 1 }
             var light: Float = 0, skin = 0, n = 0
             for x in l...r { light += lum(x, y); if isSkin(x, y) { skin += 1 }; n += 1 }
             var edges: [Float] = []
@@ -281,7 +298,7 @@ struct BodyScore {
             var whole: [Double] = []
             for t in stride(from: 0.2, through: 0.85, by: 0.05) {
                 let c = lerp(top, bot, t)
-                if let s = run(y: Int(c.y), cx: Int(c.x), cutArms: false) { whole.append(s.width) }
+                if let s = run(y: Int(c.y), cx: Int(c.x), cutArms: false, cutBehind: true) { whole.append(s.width) }
             }
             if let m = median(whole), m >= 0.15 * torsoLen { torsoDepth = m / torsoLen }
         }
@@ -365,6 +382,7 @@ struct BodyScore {
         readings["torsoRatio"] = torsoRatio
         readings["torsoDepth"] = torsoDepth
         readings["profile"] = profile ? 1 : 0
+        readings["armBehind"] = behindSegments.isEmpty ? 0 : 1
         var torso = region("torso", fit: ramp(torsoRatio, Self.torsoFit), runs: torsoRuns)
         var legFits: [Double] = []
         for (th, sh, side) in [(legL.thigh, legL.shin, "L"), (legR.thigh, legR.shin, "R")] {

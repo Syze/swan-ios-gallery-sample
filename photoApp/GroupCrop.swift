@@ -16,6 +16,9 @@ enum GroupCrop {
         /// The box around the shopper's joints and face the crop was framed on, before the margin and the
         /// 3:4 widening (pixels, y down).
         let framed: CGRect
+        /// The photo cut on the one side the other bodies stand, full height (pixels, y down) — see
+        /// `uploadCropEdge`. Nil when bodies stand on both sides or over the shopper (the tight box then).
+        let edge: CGRect?
         /// People Vision separated in the photo (at most four).
         let people: Int
         /// Share of someone else's pixels over the torso band and the leg band; nil when unread.
@@ -72,11 +75,53 @@ enum GroupCrop {
 
         let framed = jointBox(body, face: face, in: image)
         let box = cropBox(for: framed, in: image)
+        let edge = ViewController.uploadCropEdge ? edgeBox(id: id, mask: mask, people: everyone, capHit: capHit, in: image, trace: &trace) : nil
         guard let painted = painted(image, mask: mask, people: everyone, keep: id,
                                     frame: framed.insetBy(dx: -framed.width * 0.05, dy: -framed.height * 0.05), capHit: capHit),
               let crop = painted.cropping(to: box) else { trace["why"] = "the crop could not be drawn"; return nil }
         trace["crop"] = [Int(box.minX), Int(box.minY), Int(box.width), Int(box.height)]
-        return Result(image: crop, box: box, framed: framed, people: count, torsoCovered: cover.torso, legsCovered: cover.legs)
+        return Result(image: crop, box: box, framed: framed, edge: edge, people: count, torsoCovered: cover.torso, legsCovered: cover.legs)
+    }
+
+    /// The photo cut on the one side the other bodies stand, or nil for the tight box — see `uploadCropEdge`.
+    /// Each column of the photo is read for how much of its height the shopper's mask fills and how much
+    /// anyone else's does; a column over `uploadCropEdgeBodyLine` is a body. With the four-person cap hit,
+    /// the pixels of the people the masks could not separate count as others outside the shopper's own
+    /// mask widened sideways, since that mask is rough at its edge. `trace["edge"]` says what was read.
+    static func edgeBox(id: Int, mask: [UInt8], people: [UInt8], capHit: Bool, in image: CGImage, trace: inout [String: Any]) -> CGRect? {
+        let w = image.width, h = image.height
+        let line = ViewController.uploadCropEdgeBodyLine
+        var own = [Int](repeating: 0, count: w), others = [Int](repeating: 0, count: w)
+        let grow = max(2, w / 100)
+        var near = [Bool](repeating: false, count: w)
+        for y in 0..<h {
+            let row = y * w
+            if capHit {
+                for x in 0..<w { near[x] = false }
+                for x in 0..<w where Int(mask[row + x]) == id { for xx in max(0, x - grow)...min(w - 1, x + grow) { near[xx] = true } }
+            }
+            for x in 0..<w {
+                let m = Int(mask[row + x])
+                if m == id { own[x] += 1 }
+                else if m != 0 || (capHit && people[row + x] != 0 && !near[x]) { others[x] += 1 }
+            }
+        }
+        func isBody(_ n: Int) -> Bool { Double(n) / Double(h) > line }
+        let core = (0..<w).filter { isBody(own[$0]) }
+        guard let coreL = core.first, let coreR = core.last else { trace["edge"] = "no body columns"; return nil }
+        let centre = (coreL + coreR) / 2
+        var leftCut: Int?, rightCut: Int?
+        var x = centre; while x >= 0 { if isBody(others[x]) { leftCut = x; break }; x -= 1 }
+        x = centre; while x < w { if isBody(others[x]) { rightCut = x; break }; x += 1 }
+        let overlapped = Double((coreL...coreR).filter { isBody(others[$0]) }.count) / Double(coreR - coreL + 1)
+        if overlapped > ViewController.uploadCropEdgeOverlap { trace["edge"] = "middle: a body over \(Int(overlapped * 100))% of the shopper"; return nil }
+        if leftCut != nil && rightCut != nil { trace["edge"] = "middle: bodies both sides"; return nil }
+        let gap = Int(CGFloat(w) * ViewController.uploadCropEdgeGap)
+        let x0 = leftCut.map { $0 + gap + 1 } ?? 0, x1 = rightCut.map { $0 - gap - 1 } ?? (w - 1)
+        // Shoulder to shoulder, the cut trims the shopper's own shoulder; it must not take half of them.
+        guard x1 - x0 >= (coreR - coreL) / 2 else { trace["edge"] = "middle: the cut would take the shopper"; return nil }
+        trace["edge"] = leftCut != nil ? "others on the left" : rightCut != nil ? "others on the right" : "nobody beside"
+        return CGRect(x: x0, y: 0, width: x1 - x0 + 1, height: h)
     }
 
     // MARK: - Masks
