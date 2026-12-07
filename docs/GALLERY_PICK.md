@@ -1185,12 +1185,22 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
-### Unreleased
+### 1.3.33 — 7 December 2026
 
-**Controller:** no update needed.
+**Controller:** update required for group photos. The edge crop of 1.3.32 cut
+into the shopper when a friend stood against them, and went up as a strip near
+1:5 tall, which the build service refused. The cut now never comes inside the box
+around the shopper's face and joints plus the tight box's side margin, the crop
+keeps the tight box's rows instead of the full height
+(`uploadCropEdgeFullHeight` off), and every box that is shown or sent is checked
+to hold the face and every read joint, else the tight box or the whole photo goes
+(trace `uploadCropRefused`).
 
 **Flow**
 
+- Fronts and sides the controller marks unusable (sitting, lying down, gated,
+  torso unread) are no longer shown on the per-type screens
+  (`HIDE_UNUSABLE_TILES`).
 - The camera for a second selfie, a front or a side no longer shows a zoomed
   preview on iPhone: a wide first frame makes the page reopen the camera once
   with the sides swapped, and a selfie asked for from a per-type screen or a

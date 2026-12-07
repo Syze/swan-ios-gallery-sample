@@ -20,7 +20,7 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.33] — 2026-12-07
 
 **Page and controller.** The controller update replaces `FaceVision.swift`, `GallerySettings.swift` and `GroupCrop.swift`.
 
