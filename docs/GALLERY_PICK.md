@@ -1195,6 +1195,14 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### 1.3.37 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The swipe slider no longer gives past its first or last slide.
+
 ### 1.3.36 — 8 December 2026
 
 **Controller:** update recommended. The iCloud pass now ends at its 90 second

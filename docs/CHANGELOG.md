@@ -20,6 +20,14 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.37] — 2026-12-08
+
+### Mobile
+
+- **Swipe slider: no give past the ends.** Dragging right on the first slide or
+  left on the last used to move the strip a little, like a rubber band; it now
+  stays put.
+
 ## [1.3.36] — 2026-12-08
 
 ### Mobile
