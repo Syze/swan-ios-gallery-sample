@@ -20,6 +20,38 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.34] — 2026-12-08
+
+### Mobile
+
+- **iCloud downloads go to the best thumbnails first.** A library mostly in
+  iCloud could pass more candidates than the per-scan cap allows, and the cap
+  was spent newest first, so older full-length photos the scan had found before
+  were never fetched. Selfie-shaped thumbnails and a lone person at least 0.6 of
+  the frame tall still start at once; a shorter lone person (0.4 to 0.6) waits
+  until the local pass ends and starts tallest first in the room left
+  (`cloudStrongFirst`, `cloudStrongLine`). The report counts them
+  (`cloudDeferred`, `cloudDeferredStarted`) and the trail says
+  "weak candidate, no room left under the cap" for the ones not reached.
+- **Mobile data cap raised** from 100 to 200 downloads per scan, the same as
+  Wi-Fi (`cloudDownloadCapMobile`). Small copies are fetched first and are cheap.
+- **Slow link stop.** After three small-copy downloads in a row time out or
+  fail, no more downloads start, the ones still queued are dropped, and the scan
+  ends without the wait after the local pass, so the user can go on with what
+  was found (`cloudSlowLinkEnabled`, `cloudSlowLinkTimeouts`). The report says
+  `cloudSlowLink` and when (`cloudSlowLinkAtMs`); the trail reads "link too slow,
+  downloads stopped".
+- **One place for progress.** The ring right of the heading shows the scan
+  while it runs, on the searching screen and the per-type screens alike, and the
+  footer's bar and "still looking" lines are not shown meanwhile; once the scan
+  is complete the ring counts the per-type screens as before
+  (`RING_SCAN_PROGRESS`). The ring is its own component, `GalleryProgressRing`.
+- **Build screen ring.** The same ring beside "Creating your Muse" fills on a
+  clock, fast at first and slower near the end, to 95% over 2 minutes, and sits
+  there if the Muse takes longer. When the Muse arrives it jumps to 100% and
+  holds 0.6 s before the Muse shows (`BUILD_RING`, `BUILD_RING_SECONDS`,
+  `BUILD_RING_CAP`, `BUILD_RING_HOLD_MS`). The build itself is unchanged.
+
 ## [1.3.33] — 2026-12-07
 
 **Page and controller.** The controller update replaces `FaceVision.swift`, `GallerySettings.swift` and `GroupCrop.swift`.

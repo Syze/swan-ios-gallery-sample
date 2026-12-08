@@ -229,7 +229,10 @@ final class ViewController: UIViewController {
 
     /// Most downloads per scan, newest first: on Wi-Fi, and on mobile data.
     static let cloudDownloadCapWifi = 200
-    static let cloudDownloadCapMobile = 100
+    /// Mobile data used to get 100. A 2.5k-photo library's strong candidates alone ran to
+    /// about 215, so the cap decided which photos were seen; small copies go first and are
+    /// cheap, and `cloudSlowLinkEnabled` bounds a bad link.
+    static let cloudDownloadCapMobile = 200
     /// Download slots kept for full-length photos, so selfies cannot use them all.
     static let cloudFullLengthReserve = 20
     /// Downloads start during the local pass. Afterwards the scan waits at most this
@@ -257,6 +260,15 @@ final class ViewController: UIViewController {
     static let cloudFaceEstimateMargin: CGFloat = 1.25
     /// A lone person at least this share of the thumbnail's height is a full-length candidate.
     static let cloudPersonHeight: CGFloat = 0.4
+    /// A lone person under `cloudStrongLine` (and at or over `cloudPersonHeight`) waits
+    /// until the local pass ends, then starts tallest first in the room the cap has left.
+    /// So a big library spends the cap on its best thumbnails, not its newest.
+    static let cloudStrongFirst = true
+    static let cloudStrongLine: CGFloat = 0.6
+    /// After this many small-copy downloads in a row time out or fail, no more start and
+    /// the wait after the local pass does not stretch: a slow link is a bounded loss.
+    static let cloudSlowLinkEnabled = true
+    static let cloudSlowLinkTimeouts = 3
 
     /// True when online. Mobile data and Low Data Mode are allowed; the caps limit the cost.
     static var cloudDownloadsAllowed: Bool {

@@ -81,11 +81,14 @@ final class LibraryScan {
     // Full-size iCloud downloads in flight; thread-safe.
     final class CloudGauge { private let lock = NSLock(); private var n = 0
         func add(_ d: Int) { lock.lock(); n += d; lock.unlock() }
+        func set(_ v: Int) { lock.lock(); n = v; lock.unlock() }
+        /// Sets only the first time; true then.
+        func setOnce(_ v: Int) -> Bool { lock.lock(); defer { lock.unlock() }; if n != 0 { return false }; n = v; return true }
         var value: Int { lock.lock(); defer { lock.unlock() }; return n } }
     private let cloudFullInFlight = CloudGauge()
     // One download started during the local pass. Its result lands in the job on the
     // download queue; the iCloud pass reads the jobs in order.
-    final class CloudJob { let asset: PHAsset; let n: Int; let group = DispatchGroup(); let box = ViewController.LoadBox(); var previewRejected = false; var previewNote = ""; var data: Data?
+    final class CloudJob { let asset: PHAsset; let n: Int; let group = DispatchGroup(); let box = ViewController.LoadBox(); var previewRejected = false; var slowSkipped = false; var previewNote = ""; var data: Data?
         init(asset: PHAsset, n: Int) { self.asset = asset; self.n = n } }
     private var cloudJobs: [CloudJob] = []
     private var cloudSelfieCandidates = 0, cloudFullCandidates = 0
@@ -94,6 +97,15 @@ final class LibraryScan {
     // The page's bar: each download queued during the local pass extends its total,
     // and each one settled (landed, rejected or given up) moves it on.
     private var cloudQueued = 0, cloudSettled = 0
+    // Weak lone-person candidates held until the local pass ends, then started tallest
+    // first in the room the cap has left — see `cloudStrongFirst`.
+    private var cloudDeferred: [(asset: PHAsset, n: Int, size: CGFloat)] = []
+    private var cloudDeferredCount = 0, cloudDeferredStarted = 0
+    // Small-copy downloads that timed out or failed in a row, and the scan time (ms) the
+    // link was called slow, 0 until then — see `cloudSlowLinkEnabled`.
+    private let cloudStalls = CloudGauge()
+    private let cloudSlowAt = CloudGauge()
+    private var cloudSlowLink: Bool { cloudSlowAt.value > 0 }
     private var localDone = 0
     private let cloudAllowed: Bool
     private let cloudCap: Int
@@ -224,7 +236,9 @@ final class LibraryScan {
 
     /// The whole scan, in order. Stops quietly when a newer scan has replaced this one.
     func run() {
-        guard localPass(), cloudPass() else { return }
+        guard localPass() else { return }
+        startDeferred()
+        guard cloudPass() else { return }
 
         // Not for a scan another one has replaced: its records are already
         // in the newer store, and two writers on one file help nobody.
@@ -657,48 +671,14 @@ final class LibraryScan {
            let kind: String = (selfieShape?.passes == true ? "selfie" : (fullShape?.passes == true ? "full-length" : nil)) {
             cloudCandidates += 1
             if kind == "selfie" { cloudSelfieCandidates += 1 } else { cloudFullCandidates += 1 }
-            let started = cloudStartedSelfie + cloudStartedFull
-            let selfieRoom = cloudCap - max(0, ViewController.cloudFullLengthReserve - cloudStartedFull)
-            let fits = kind == "full-length" ? started < cloudCap : cloudStartedSelfie < selfieRoom && started < cloudCap
-            if cloudAllowed, fits {
-                if kind == "selfie" { cloudStartedSelfie += 1 } else { cloudStartedFull += 1 }
-                let job = CloudJob(asset: asset, n: n)
-                cloudJobs.append(job)
-                cloudQueued += 1
-                job.group.enter()
-                cloudQueue.addOperation { [weak controller = self.controller, cloudFullInFlight = self.cloudFullInFlight] in
-                    // Small copy first; the full one only for a lone person.
-                    let preview = controller?.loadFromCloudResult(asset: asset, pixels: ViewController.cloudPreviewPixels, timeout: ViewController.cloudTimeoutNow)
-                    let check: (passes: Bool, note: String, faceRatio: CGFloat)? = preview?.image.map { controller?.cloudPreviewPasses($0, kind: kind) ?? (passes: false, note: "", faceRatio: 0) }
-                    if let check, check.passes {
-                        cloudFullInFlight.add(1)
-                        // The small copy's face box says how big the face will be at the
-                        // scan's size. Under the floor, fetch the bigger copy straight away
-                        // (the size the scan would ask for anyway) instead of two downloads.
-                        var pixels = ViewController.loadPixels
-                        if check.faceRatio > 0, check.faceRatio * pixels < ViewController.minFacePixels * ViewController.cloudFaceEstimateMargin {
-                            pixels = min(ViewController.fullResPixels, max(pixels, (ViewController.minFacePixels / check.faceRatio * 1.25).rounded(.up)))
-                        }
-                        var full = controller?.loadFromCloudResult(asset: asset, pixels: pixels, timeout: ViewController.cloudTimeoutNow)
-                        // Held as JPEG until the scan reads it: decoded images are large,
-                        // and many may wait for the local pass to end.
-                        job.data = full?.image?.jpegData(compressionQuality: 0.92)
-                        full?.image = nil
-                        job.box.result = full
-                        cloudFullInFlight.add(-1)
-                    } else if let check {
-                        job.previewRejected = true
-                        job.previewNote = check.note
-                    } else {
-                        job.box.result = preview
-                    }
-                    job.group.leave()
-                }
-            } else {
-                cloudLeft += 1
-                noImage += 1
-                self.note(asset, "noImage:cloudCap", ["why": "iCloud-only \(kind) candidate, not downloaded: \(cloudAllowed ? "download cap reached" : "downloads not allowed")", "kind": kind])
+            // A lone person under `cloudStrongLine` waits for the local pass to end — see
+            // `cloudStrongFirst`; selfies and taller people start now, as before.
+            if ViewController.cloudStrongFirst, kind == "full-length", let fullShape, fullShape.size < ViewController.cloudStrongLine {
+                cloudDeferred.append((asset, n, fullShape.size))
+                cloudDeferredCount += 1
+                return
             }
+            startCloudJob(asset, n: n, kind: kind)
             return
         }
         // The reason, for the report: what the full-length test saw (nobody, several people, a
@@ -720,6 +700,87 @@ final class LibraryScan {
         if note.hasPrefix("in iCloud"), thumb != nil { remember(asset, .cloudThumbnail, note: fullShape?.why) }
     }
 
+    /// Starts one download within the caps, or counts the photo as left. `kind` is
+    /// "selfie", "full-length" or "full-length-weak" (a deferred one — see `cloudStrongFirst`).
+    private func startCloudJob(_ asset: PHAsset, n: Int, kind: String) {
+        let started = cloudStartedSelfie + cloudStartedFull
+        let selfieRoom = cloudCap - max(0, ViewController.cloudFullLengthReserve - cloudStartedFull)
+        let fits = kind != "selfie" ? started < cloudCap : cloudStartedSelfie < selfieRoom && started < cloudCap
+        if cloudAllowed, fits, !cloudSlowLink {
+            if kind == "selfie" { cloudStartedSelfie += 1 } else { cloudStartedFull += 1 }
+            let job = CloudJob(asset: asset, n: n)
+            cloudJobs.append(job)
+            cloudQueued += 1
+            job.group.enter()
+            let startedAt = self.startedAt
+            cloudQueue.addOperation { [weak controller = self.controller, cloudFullInFlight = self.cloudFullInFlight, cloudStalls = self.cloudStalls, cloudSlowAt = self.cloudSlowAt] in
+                // Small copy first; the full one only for a lone person.
+                // Once the link is called slow, a download still queued does not start — see `cloudSlowLinkEnabled`.
+                if ViewController.cloudSlowLinkEnabled, cloudSlowAt.value > 0 {
+                    job.slowSkipped = true
+                    job.group.leave()
+                    return
+                }
+                let preview = controller?.loadFromCloudResult(asset: asset, pixels: ViewController.cloudPreviewPixels, timeout: ViewController.cloudTimeoutNow)
+                // Small copies that time out or fail in a row mean a slow link: after
+                // `cloudSlowLinkTimeouts` of them no more downloads start — see `cloudSlowLinkEnabled`.
+                if ViewController.cloudSlowLinkEnabled {
+                    if preview?.image == nil {
+                        cloudStalls.add(1)
+                        if cloudStalls.value >= ViewController.cloudSlowLinkTimeouts {
+                            _ = cloudSlowAt.setOnce(max(1, Int(Date().timeIntervalSince(startedAt) * 1000)))
+                        }
+                    } else {
+                        cloudStalls.set(0)
+                    }
+                }
+                let check: (passes: Bool, note: String, faceRatio: CGFloat)? = preview?.image.map { controller?.cloudPreviewPasses($0, kind: kind) ?? (passes: false, note: "", faceRatio: 0) }
+                if let check, check.passes {
+                    cloudFullInFlight.add(1)
+                    // The small copy's face box says how big the face will be at the
+                    // scan's size. Under the floor, fetch the bigger copy straight away
+                    // (the size the scan would ask for anyway) instead of two downloads.
+                    var pixels = ViewController.loadPixels
+                    if check.faceRatio > 0, check.faceRatio * pixels < ViewController.minFacePixels * ViewController.cloudFaceEstimateMargin {
+                        pixels = min(ViewController.fullResPixels, max(pixels, (ViewController.minFacePixels / check.faceRatio * 1.25).rounded(.up)))
+                    }
+                    var full = controller?.loadFromCloudResult(asset: asset, pixels: pixels, timeout: ViewController.cloudTimeoutNow)
+                    // Held as JPEG until the scan reads it: decoded images are large,
+                    // and many may wait for the local pass to end.
+                    job.data = full?.image?.jpegData(compressionQuality: 0.92)
+                    full?.image = nil
+                    job.box.result = full
+                    cloudFullInFlight.add(-1)
+                } else if let check {
+                    job.previewRejected = true
+                    job.previewNote = check.note
+                } else {
+                    job.box.result = preview
+                }
+                job.group.leave()
+            }
+        } else {
+            cloudLeft += 1
+            noImage += 1
+            let why = !cloudAllowed ? "downloads not allowed"
+                : cloudSlowLink ? "link too slow, downloads stopped"
+                : kind == "full-length-weak" ? "weak candidate, no room left under the cap"
+                : "download cap reached"
+            self.note(asset, "noImage:cloudCap", ["why": "iCloud-only \(kind) candidate, not downloaded: \(why)", "kind": kind])
+        }
+    }
+
+    /// The held weak candidates, tallest first, in the room left under the cap — see `cloudStrongFirst`.
+    private func startDeferred() {
+        guard !cloudDeferred.isEmpty else { return }
+        for item in cloudDeferred.sorted(by: { $0.size > $1.size }) {
+            let before = cloudStartedFull
+            startCloudJob(item.asset, n: item.n, kind: "full-length-weak")
+            if cloudStartedFull > before { cloudDeferredStarted += 1 }
+        }
+        cloudDeferred.removeAll()
+    }
+
     // MARK: - iCloud pass
 
     /// Examines the downloads started in the local pass, waiting up to `cloudTail` (to
@@ -734,12 +795,13 @@ final class LibraryScan {
                 cloudQueue.cancelAllOperations()
                 return false
             }
-            let wait = max(0, deadline.timeIntervalSinceNow)
+            // On a slow link the scan does not wait: what has landed is read, the rest is left.
+            let wait = cloudSlowLink ? 0 : max(0, deadline.timeIntervalSinceNow)
             var arrived = job.group.wait(timeout: .now() + wait) == .success
             // Past the base wait: keep going in short steps while a confirmed
             // photo is still coming down, up to `cloudTailMax`. Each step pings
             // the page so its stall timer stays quiet.
-            while !arrived, hardDeadline.timeIntervalSinceNow > 0, cloudFullInFlight.value > 0 {
+            while !arrived, hardDeadline.timeIntervalSinceNow > 0, cloudFullInFlight.value > 0, !cloudSlowLink {
                 if !cloudExtended {
                     cloudExtended = true
                 }
@@ -754,6 +816,12 @@ final class LibraryScan {
                 cloudLeft += 1
                 noImage += 1
                 note(job.asset, "noImage:cloudTimeout", ["why": "iCloud download had not finished when the scan stopped waiting"])
+                continue
+            }
+            if job.slowSkipped {
+                cloudLeft += 1
+                noImage += 1
+                note(job.asset, "noImage:cloudCap", ["why": "iCloud-only candidate, not downloaded: link too slow, downloads stopped"])
                 continue
             }
             if job.previewRejected {
@@ -1184,6 +1252,10 @@ final class LibraryScan {
         // full phone), timedOut, other. Left out when nothing failed.
         if !cloudFailures.isEmpty { summary["cloudFailures"] = cloudFailures }
         summary["cloudLeft"] = cloudLeft
+        summary["cloudDeferred"] = cloudDeferredCount
+        summary["cloudDeferredStarted"] = cloudDeferredStarted
+        summary["cloudSlowLink"] = cloudSlowLink
+        if cloudSlowLink { summary["cloudSlowLinkAtMs"] = cloudSlowAt.value }
         summary["cloudWaitMs"] = Int(cloudWaited * 1000)
         // The store — see `ScanStore`: photos counted without a load,
         // iCloud candidates skipped, records written, records held.

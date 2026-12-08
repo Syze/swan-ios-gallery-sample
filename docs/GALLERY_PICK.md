@@ -268,7 +268,8 @@ component was developed and tested against.
   the UI otherwise.
 - **Never download the library to scan it,** or the scan stalls on network
   fetches. The one exception is bounded: iCloud-only photos whose thumbnail
-  looks like a selfie, a capped number per scan, over Wi-Fi only.
+  looks like a selfie or one standing person, a capped number per scan, the
+  best thumbnails first.
 - **Serve captured photos by id exactly like a `PHAsset`.** After
   `GALLERY_CAPTURE_PHOTO`, the same id comes back through `GALLERY_THUMBNAILS`
   and `GALLERY_FULL_IMAGE`, and the page does not know or care which kind it is.
@@ -1142,10 +1143,18 @@ frame tall, the photo is a candidate. A refused thumbnail is noted in the scan
 report with what the test saw (nobody, several people, a person under the line). A 30KB copy is fetched first to confirm one
 person; then the photo itself, 1536px for a selfie or 2560px for a standing
 shot, and it is scanned like any other photo. Downloads run during the local
-pass, six at a time, up to 200 per scan on Wi-Fi or 100 on mobile data, Low
-Data Mode included; the scan waits 30s after the local pass for the rest, and up
-to 90s while a photo the small copy confirmed is still coming down. Every other
-iCloud-only photo is skipped. All of it is counted and logged.
+pass, six at a time on Wi-Fi and three on mobile data, up to 200 per scan on
+either, Low Data Mode included. The cap goes to the best thumbnails first: a
+selfie or a person at least 0.6 of the frame tall starts at once, a shorter
+person waits for the local pass to end and starts tallest first in the room
+left (`cloudStrongFirst`). After three small copies in a row time out or fail,
+no more start, the queued ones are dropped and the scan ends without waiting
+(`cloudSlowLinkEnabled`). Otherwise the scan waits 30s after the local pass
+for the rest, and up to 90s while a photo the small copy confirmed is still
+coming down. Every other iCloud-only photo is skipped. A
+photo the cap or the link left is tried again next scan; one a download judged
+is decided from the scan store without another download. All of it is counted
+and logged.
 
 **Limited photo access.** If the user shares only selected photos, only those are
 scanned. A small result count is expected, not a fault.
@@ -1184,6 +1193,27 @@ Every release has its own address, for example
 - **The page reports its version** in the `WEB_READY` message (`version`), and the
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
+
+### 1.3.34 — 8 December 2026
+
+**Controller:** update recommended for libraries mostly in iCloud. The per-scan
+download cap is now spent on the best thumbnails first, not the newest
+(`cloudStrongFirst`): selfies and a lone person at least 0.6 of the frame tall
+start at once, shorter lone people wait for the local pass to end and go tallest
+first in the room left. The mobile data cap is 200, as on Wi-Fi. After three
+small-copy downloads in a row time out or fail, no more start, the queued ones
+are dropped and the scan ends at once, so the user goes on with what was found
+(`cloudSlowLinkEnabled`). Nothing about the link is remembered
+between scans; photos the cap or the link left are tried again next time, and
+photos a download judged are decided from the scan store without one.
+
+**Flow**
+
+- The ring right of the heading is the one place for progress: the scan while
+  it runs, then the per-type screens. The footer's bar and lines are not shown
+  while the scan runs (`RING_SCAN_PROGRESS`).
+- The build screen shows the ring too: 0 to 95% over 2 minutes on a clock, then
+  100% when the Muse arrives (`BUILD_RING`).
 
 ### 1.3.33 — 7 December 2026
 

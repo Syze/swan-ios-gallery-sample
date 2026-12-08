@@ -64,13 +64,19 @@ Every step of finding and filtering photos is on the device:
    photo itself at the scan's own size (1536 px, about 0.5 MB), or a larger
    copy when the face would otherwise be too small to compare. These are Apple
    Photos downloads of the user's own photos, on Wi-Fi or mobile data, Low
-   Data Mode included, up to 200 on Wi-Fi and 100 on mobile data per scan, six
+   Data Mode included, up to 200 per scan on either, six
    at a time on Wi-Fi and three on mobile data, each given 20 seconds on Wi-Fi
-   and 30 on mobile data. The scan waits 30 seconds after
+   and 30 on mobile data. The cap goes to the best thumbnails first: a selfie
+   or a lone person at least 0.6 of the frame tall starts at once, a shorter
+   one waits for the local pass to end and starts tallest first in the room
+   left (`cloudStrongFirst`, `cloudStrongLine`). After three small copies in a
+   row time out or fail, no more start, the queued ones are dropped and the
+   scan ends at once (`cloudSlowLinkEnabled`, `cloudSlowLinkTimeouts`).
+   Otherwise the scan waits 30 seconds after
    the local pass for
    downloads still in progress, and up to 90 seconds while a photo the small
    copy confirmed is still coming down (a library that is all in iCloud has
-   nothing to match until then). Both are constants in the controller.
+   nothing to match until then). All are constants in the controller.
    Downloads still queued when that wait ends are cancelled; nothing is
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or
