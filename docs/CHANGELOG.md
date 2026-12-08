@@ -20,6 +20,45 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.38] — 2026-12-08
+
+### Mobile
+
+- **"Search more photos".** With full photo access, a button under the grid and
+  on a type's guide screen after a scan that left iCloud photos unreached
+  (`skipped.cloudLeft` on `onGalleryScanComplete`). A tap runs a further pass
+  with the same selfie; the ring shows it and the picker locks as for a
+  load-more. The button hides once a pass reports nothing left
+  (`SEARCH_MORE_ENABLED`).
+- **Matches are not downloaded again.** The controller keeps the last scan's
+  matches for the email, with their scores and analyses, and a later scan sends
+  them again without a download when the scan store's face vectors for the
+  photo still match the selfie, a new selfie included. A further pass thus
+  spends its 90 seconds on the photos left (`cloudReplayMatches`; the report
+  counts `cloudReplayed`; the trail reads "replayed from the last scan").
+- **Full downloads go to what the user still lacks.** The 320 px small copy's
+  shoulders and face angle now say front, side or unsure before the full
+  download (`cloudTypeFromPreview`). Full downloads come from a pool by need:
+  sides first while fewer than `cloudSideEnough` (4) are in, then selfies,
+  unsure ones and fronts still wanted, clear fronts last once `cloudFrontEnough`
+  (10) are in, and with `cloudFrontSkipWhenEnough` not fetched at all, left for
+  a later pass (trail "looks like a front and enough fronts are in"; the report
+  counts `cloudFrontsSkipped` and `cloudPreviewLooks`). A clear front is wide
+  shoulders with the face turned under about 20° (`cloudPreviewFrontYaw`);
+  anything in between is unsure and fetched like a side. Small copies run on
+  their own queue, full copies on another, each as many at a time as before.
+- **Bottom bar on the per-type screens.** Selfie, front and side get a
+  three-part bar: a grey pill with a small ring and the percent beside it (the
+  scan while it runs, then the step progress), a round plus that opens a
+  bottom sheet of cards ("Take a photo" for this type, only while the type is
+  still short; "Add photos", which is Search more with full access or Load more
+  with limited, only when there is something to fetch; the picked card is
+  outlined and a Continue button does it; a tap outside closes it,
+  `GalleryAddSheet`), and the Next or Continue button. On those screens the ring leaves
+  the heading, and the wide "Take it now" and the more-photos buttons under
+  the grid go. The searching and build screens keep the ring by the heading
+  (`BOTTOM_BAR_V2`). The ring component takes a size and a percent switch.
+
 ## [1.3.37] — 2026-12-08
 
 ### Mobile

@@ -245,6 +245,7 @@ extension ViewController {
 
         // What earlier scans learned about this account's photos — see `ScanStore`.
         scanStore = ScanStore.open(for: session?.email ?? "")
+        ReplayStore.begin(email: session?.email ?? "")
         // Captured for this scan: a scan started on top of this one opens its own,
         // and the two never share a dictionary.
         let store = scanStore

@@ -78,6 +78,13 @@ Every step of finding and filtering photos is on the device:
    copy confirmed is still coming down (a library that is all in iCloud has
    nothing to match until then). Past that limit nothing more is fetched, not
    even the bigger copy a small face would otherwise get (`cloudHardStop`).
+   The small copy's shoulders and face angle say front, side or unsure, and
+   full copies are fetched from a pool by need: sides first while fewer than
+   `cloudSideEnough` are in, clear fronts last once `cloudFrontEnough` are in
+   and, with `cloudFrontSkipWhenEnough`, not at all (`cloudTypeFromPreview`).
+   A match from the last scan for the email is replayed without a download
+   when the scan store's face vectors still match the selfie
+   (`cloudReplayMatches`, `ReplayStore`), so a further pass reaches new photos.
    All are constants in the controller.
    Downloads still queued when that wait ends are cancelled; nothing is
    fetched once the scan is over.

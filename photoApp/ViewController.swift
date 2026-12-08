@@ -277,6 +277,20 @@ final class ViewController: UIViewController {
     /// past that moment a photo whose face is too small is not fetched bigger either: that
     /// fetch, up to the per-photo limit each, is what once stretched a pass to ten minutes.
     static let cloudHardStop = true
+    /// A match from the last scan for this email is sent again without a download when the
+    /// store's face vectors for it still match the current selfie — see `ReplayStore`.
+    static let cloudReplayMatches = true
+    /// The small copy's shoulders and face angle say front, side or unsure before the full
+    /// download, and full downloads go to what the user still lacks: sides first while sides
+    /// are under `cloudSideEnough`, fronts stepped back once `cloudFrontEnough` are in, and
+    /// with `cloudFrontSkipWhenEnough` a clear front is then not fetched at all (left for a
+    /// later pass). Unsure ones are always fetched.
+    static let cloudTypeFromPreview = true
+    static let cloudFrontEnough = 10
+    static let cloudSideEnough = 4
+    static let cloudFrontSkipWhenEnough = true
+    /// A face turned under this (radians, about 20°) with wide shoulders is a clear front.
+    static let cloudPreviewFrontYaw = 0.35
 
     /// True when online. Mobile data and Low Data Mode are allowed; the caps limit the cost.
     static var cloudDownloadsAllowed: Bool {

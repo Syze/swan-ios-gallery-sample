@@ -88,7 +88,7 @@ final class LibraryScan {
     private let cloudFullInFlight = CloudGauge()
     // One download started during the local pass. Its result lands in the job on the
     // download queue; the iCloud pass reads the jobs in order.
-    final class CloudJob { let asset: PHAsset; let n: Int; let group = DispatchGroup(); let box = ViewController.LoadBox(); var previewRejected = false; var slowSkipped = false; var previewNote = ""; var data: Data?
+    final class CloudJob { let asset: PHAsset; let n: Int; let group = DispatchGroup(); let box = ViewController.LoadBox(); var previewRejected = false; var slowSkipped = false; var frontSkipped = false; var look: String?; var pixels: CGFloat = 0; var previewNote = ""; var data: Data?
         init(asset: PHAsset, n: Int) { self.asset = asset; self.n = n } }
     private var cloudJobs: [CloudJob] = []
     private var cloudSelfieCandidates = 0, cloudFullCandidates = 0
@@ -105,6 +105,41 @@ final class LibraryScan {
     // link was called slow, 0 until then — see `cloudSlowLinkEnabled`.
     private let cloudStalls = CloudGauge()
     private let cloudSlowAt = CloudGauge()
+    /// Matches found so far by type, readable from the download workers — see `cloudTypeFromPreview`.
+    final class TypeCounts { private let lock = NSLock(); private var n: [PhotoType: Int] = [:]
+        func add(_ t: PhotoType) { lock.lock(); n[t, default: 0] += 1; lock.unlock() }
+        func remove(_ t: PhotoType) { lock.lock(); n[t, default: 0] -= 1; lock.unlock() }
+        var front: Int { lock.lock(); defer { lock.unlock() }; return n[.front, default: 0] }
+        var side: Int { lock.lock(); defer { lock.unlock() }; return n[.side, default: 0] } }
+    private let typeCounts = TypeCounts()
+    /// Small copies that passed, waiting for their full download. A worker takes the most
+    /// needed one — see `cloudTypeFromPreview`.
+    final class CloudPool { private let lock = NSLock(); private var jobs: [CloudJob] = []
+        func add(_ job: CloudJob) { lock.lock(); jobs.append(job); lock.unlock() }
+        /// Sides first while sides are short, then selfies, unsure ones and fronts still wanted,
+        /// fronts last once enough are in; ties go to the newer photo. With
+        /// `cloudFrontSkipWhenEnough` a clear front past the line comes back marked skipped.
+        func take(front: Int, side: Int) -> CloudJob? {
+            lock.lock(); defer { lock.unlock() }
+            guard !jobs.isEmpty else { return nil }
+            func rank(_ j: CloudJob) -> Int {
+                switch j.look ?? "unsure" {
+                case "side": return side < ViewController.cloudSideEnough ? 0 : 2
+                case "front": return front < ViewController.cloudFrontEnough ? 1 : 3
+                default: return 1
+                }
+            }
+            var best = 0
+            for (i, j) in jobs.enumerated() where rank(j) < rank(jobs[best]) || (rank(j) == rank(jobs[best]) && j.n < jobs[best].n) { best = i }
+            let job = jobs.remove(at: best)
+            if job.look == "front", front >= ViewController.cloudFrontEnough, ViewController.cloudFrontSkipWhenEnough { job.frontSkipped = true }
+            return job
+        }
+        func drain() -> [CloudJob] { lock.lock(); defer { lock.unlock() }; let left = jobs; jobs = []; return left } }
+    private let cloudPool = CloudPool()
+    private let cloudFullQueue: OperationQueue
+    private var cloudReplayed = 0, cloudFrontsSkipped = 0
+    private var cloudPreviewLooks: [String: Int] = [:]
     private var cloudSlowLink: Bool { cloudSlowAt.value > 0 }
     private var localDone = 0
     private let cloudAllowed: Bool
@@ -228,6 +263,12 @@ final class LibraryScan {
         queue.qualityOfService = .userInitiated
         queue.maxConcurrentOperationCount = ViewController.cloudOnMobile ? ViewController.cloudParallelMobile : ViewController.cloudParallel
         cloudQueue = queue
+        // Full downloads, taken from the pool by need — see `cloudTypeFromPreview`.
+        let fullQueue = OperationQueue()
+        fullQueue.name = "co.getswan.gallery.cloud.full"
+        fullQueue.qualityOfService = .userInitiated
+        fullQueue.maxConcurrentOperationCount = queue.maxConcurrentOperationCount
+        cloudFullQueue = fullQueue
         controller?.cloudLargerDownloads = 0
         controller?.cloudLargerSkipped = 0
         controller?.stageMs = [:]
@@ -250,6 +291,12 @@ final class LibraryScan {
         let rate = Double(examined) / max(elapsed, 0.001)
 
         applyEndOfScanGates()
+        // What this scan found, for the next one to replay without a download — see `cloudReplayMatches`.
+        if ViewController.cloudReplayMatches, controller?.scanGeneration == generation {
+            var kept: [String: ReplayStore.Match] = [:]
+            for id in matchedIds { if let score = matchScores[id] { kept[id] = ReplayStore.Match(score: score, dupGroup: dupGroups[id] ?? id, analysis: ScanAnalysisStore.analysis(for: id)) } }
+            ReplayStore.replace(with: kept)
+        }
         finishScan(elapsed: elapsed, rate: rate, cloudWaited: cloudWaited)
     }
 
@@ -522,6 +569,7 @@ final class LibraryScan {
                 ScanAnalysisStore.store(ScanAnalysis(type: type, body: body, crop: controller?.lastCropBox),
                                         id: asset.localIdentifier)
                 found[type, default: 0] += 1
+                typeCounts.add(type)
                 if ViewController.gazeRestFromLibrary, type == .selfie, let museScore { selfieScores[asset.localIdentifier] = museScore }
                 if ViewController.relativeBlurGateEnabled, type == .selfie, let detail = museScore?.expression?.faceDetail,
                    let cm = museScore?.cameraCm, cm <= ViewController.relativeBlurMaxCm { selfieDetail[asset.localIdentifier] = detail }
@@ -653,6 +701,37 @@ final class LibraryScan {
     private func notLoaded(_ asset: PHAsset, n: Int) {
         let note = controller?.lastLoadNote ?? ""
         if note.hasPrefix("in iCloud") { cloudOnly += 1 }
+        // A match from the last scan, sent again without a download when the store's face
+        // vectors still match this selfie — see `cloudReplayMatches`.
+        if ViewController.cloudReplayMatches, note.hasPrefix("in iCloud"), let replay = ReplayStore.match(for: asset.localIdentifier),
+           let store, let record = store.record(for: asset), record.verdict == .candidate,
+           let reference = controller?.referenceEmbedding {
+            let distances = store.distances(record, to: reference)
+            if let best = distances.min(), best < ViewController.matchThreshold, !distances.contains(where: { $0 >= ViewController.matchThreshold }) {
+                let id = asset.localIdentifier
+                let score: MatchScore = (best, replay.score.type, replay.score.score, replay.score.breakdown)
+                matchedIds.append(id)
+                matchScores[id] = score
+                dupGroups[id] = replay.dupGroup
+                found[score.type, default: 0] += 1
+                typeCounts.add(score.type)
+                if let analysis = replay.analysis, ScanAnalysisStore.analysis(for: id) == nil { ScanAnalysisStore.store(analysis, id: id) }
+                cloudReplayed += 1
+                self.note(asset, "matched", ["why": "replayed from the last scan, not downloaded again", "distance": twoPlaces(best), "type": score.type.rawValue])
+                // Held back under the gap cut like any other match; the selfie gates that need
+                // a fresh score skip a replayed selfie.
+                if ViewController.gapCutEnabled, best >= ViewController.gapCutFloor {
+                    heldIds.append(id)
+                } else {
+                    sendOnMain(["type": "onGalleryMatchFound",
+                                "payload": Self.matchPayload(id: id, type: score.type, isFullBody: replay.analysis?.body.isHeadToToe ?? true,
+                                                             kneeUp: replay.analysis?.body.kneeUp ?? false, cropped: replay.analysis?.crop != nil,
+                                                             distance: best, dupGroup: replay.dupGroup, done: max(n, localDone) + cloudSettled, total: total + cloudQueued,
+                                                             score: score.score, fields: score.breakdown)])
+                }
+                return
+            }
+        }
         self.note(asset, "noImage", ["why": note.isEmpty ? "no copy could be loaded" : note])
         // Judged on its thumbnail or small copy by an earlier scan and
         // still only in iCloud — see `ScanStore`: no test, no download.
@@ -714,7 +793,7 @@ final class LibraryScan {
             cloudQueued += 1
             job.group.enter()
             let startedAt = self.startedAt
-            cloudQueue.addOperation { [weak controller = self.controller, cloudFullInFlight = self.cloudFullInFlight, cloudStalls = self.cloudStalls, cloudSlowAt = self.cloudSlowAt] in
+            cloudQueue.addOperation { [weak controller = self.controller, cloudFullInFlight = self.cloudFullInFlight, cloudStalls = self.cloudStalls, cloudSlowAt = self.cloudSlowAt, cloudPool = self.cloudPool, cloudFullQueue = self.cloudFullQueue, typeCounts = self.typeCounts] in
                 // Small copy first; the full one only for a lone person.
                 // Once the link is called slow, a download still queued does not start — see `cloudSlowLinkEnabled`.
                 if ViewController.cloudSlowLinkEnabled, cloudSlowAt.value > 0 {
@@ -735,9 +814,8 @@ final class LibraryScan {
                         cloudStalls.set(0)
                     }
                 }
-                let check: (passes: Bool, note: String, faceRatio: CGFloat)? = preview?.image.map { controller?.cloudPreviewPasses($0, kind: kind) ?? (passes: false, note: "", faceRatio: 0) }
+                let check: (passes: Bool, note: String, faceRatio: CGFloat, look: String)? = preview?.image.map { controller?.cloudPreviewPasses($0, kind: kind) ?? (passes: false, note: "", faceRatio: 0, look: "unsure") }
                 if let check, check.passes {
-                    cloudFullInFlight.add(1)
                     // The small copy's face box says how big the face will be at the
                     // scan's size. Under the floor, fetch the bigger copy straight away
                     // (the size the scan would ask for anyway) instead of two downloads.
@@ -745,9 +823,32 @@ final class LibraryScan {
                     if check.faceRatio > 0, check.faceRatio * pixels < ViewController.minFacePixels * ViewController.cloudFaceEstimateMargin {
                         pixels = min(ViewController.fullResPixels, max(pixels, (ViewController.minFacePixels / check.faceRatio * 1.25).rounded(.up)))
                     }
+                    job.look = check.look
+                    job.pixels = pixels
+                    if ViewController.cloudTypeFromPreview {
+                        // Into the pool: a worker takes the most needed photo first, sides while
+                        // sides are short, clear fronts last or not at all — see `cloudTypeFromPreview`.
+                        cloudPool.add(job)
+                        cloudFullQueue.addOperation { [weak controller, cloudPool, cloudFullInFlight, typeCounts] in
+                            while let next = cloudPool.take(front: typeCounts.front, side: typeCounts.side) {
+                                if next.frontSkipped { next.group.leave(); continue }
+                                cloudFullInFlight.add(1)
+                                var full = controller?.loadFromCloudResult(asset: next.asset, pixels: next.pixels, timeout: ViewController.cloudTimeoutNow)
+                                // Held as JPEG until the scan reads it: decoded images are large,
+                                // and many may wait for the local pass to end.
+                                next.data = full?.image?.jpegData(compressionQuality: 0.92)
+                                full?.image = nil
+                                next.box.result = full
+                                cloudFullInFlight.add(-1)
+                                next.group.leave()
+                                break
+                            }
+                        }
+                        // The worker leaves the group for this job.
+                        return
+                    }
+                    cloudFullInFlight.add(1)
                     var full = controller?.loadFromCloudResult(asset: asset, pixels: pixels, timeout: ViewController.cloudTimeoutNow)
-                    // Held as JPEG until the scan reads it: decoded images are large,
-                    // and many may wait for the local pass to end.
                     job.data = full?.image?.jpegData(compressionQuality: 0.92)
                     full?.image = nil
                     job.box.result = full
@@ -821,6 +922,14 @@ final class LibraryScan {
                 note(job.asset, "noImage:cloudTimeout", ["why": "iCloud download had not finished when the scan stopped waiting"])
                 continue
             }
+            if let look = job.look { cloudPreviewLooks[look, default: 0] += 1 }
+            if job.frontSkipped {
+                cloudLeft += 1
+                noImage += 1
+                cloudFrontsSkipped += 1
+                note(job.asset, "noImage:cloudCap", ["why": "iCloud-only candidate, not downloaded: looks like a front and enough fronts are in (cloudFrontEnough)", "kind": "front"])
+                continue
+            }
             if job.slowSkipped {
                 cloudLeft += 1
                 noImage += 1
@@ -855,6 +964,8 @@ final class LibraryScan {
         // still queued are dropped here instead of running on in the
         // background. The few already in flight finish within their timeout.
         cloudQueue.cancelAllOperations()
+        cloudFullQueue.cancelAllOperations()
+        for job in cloudPool.drain() { job.group.leave() }
         return true
     }
 
@@ -866,7 +977,7 @@ final class LibraryScan {
         let droppedSet = Set(ids)
         matchedIds.removeAll { droppedSet.contains($0) }
         if gate != nil { heldIds.removeAll { droppedSet.contains($0) } }
-        for id in ids { if let score = matchScores[id] { found[score.type, default: 0] -= 1 } }
+        for id in ids { if let score = matchScores[id] { found[score.type, default: 0] -= 1; typeCounts.remove(score.type) } }
         if let gate {
             unusableFace += ids.count
             unusableGates[gate, default: 0] += ids.count
@@ -1080,6 +1191,7 @@ final class LibraryScan {
                 dupGroups[id] = id
                 ScanAnalysisStore.store(ScanAnalysis(type: candidate.type, body: candidate.body, crop: candidate.crop), id: id)
                 found[candidate.type, default: 0] += 1
+                typeCounts.add(candidate.type)
                 noMatch -= 1
                 if faceRescue != nil { matchedFaceRescued += 1 } else { sessionRescued += 1 }
             }
@@ -1260,6 +1372,9 @@ final class LibraryScan {
         summary["cloudDeferredStarted"] = cloudDeferredStarted
         summary["cloudSlowLink"] = cloudSlowLink
         if cloudSlowLink { summary["cloudSlowLinkAtMs"] = cloudSlowAt.value }
+        summary["cloudReplayed"] = cloudReplayed
+        summary["cloudFrontsSkipped"] = cloudFrontsSkipped
+        if !cloudPreviewLooks.isEmpty { summary["cloudPreviewLooks"] = cloudPreviewLooks }
         summary["cloudWaitMs"] = Int(cloudWaited * 1000)
         // The store — see `ScanStore`: photos counted without a load,
         // iCloud candidates skipped, records written, records held.
@@ -1277,4 +1392,18 @@ final class LibraryScan {
         summary["matchedLastDate"] = matchedLastDate
         return summary
     }
+}
+
+
+/// The last scan's matches for one email, replayed by a later scan without a download when
+/// the store's face vectors still match the selfie — see `cloudReplayMatches`. Kept across
+/// resets and new selfies; cleared when the email changes.
+enum ReplayStore {
+    struct Match { let score: LibraryScan.MatchScore; let dupGroup: String; let analysis: ScanAnalysis? }
+    private static var email = ""
+    private static var matches: [String: Match] = [:]
+    private static let lock = NSLock()
+    static func begin(email: String) { lock.lock(); defer { lock.unlock() }; if email != Self.email { Self.email = email; matches = [:] } }
+    static func replace(with new: [String: Match]) { lock.lock(); matches = new; lock.unlock() }
+    static func match(for id: String) -> Match? { lock.lock(); defer { lock.unlock() }; return matches[id] }
 }

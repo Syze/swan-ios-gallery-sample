@@ -234,16 +234,28 @@ extension ViewController {
     /// Second look at a candidate on its small copy before the full download: at
     /// most one face, and the same shape test as the thumbnail, now with pixels
     /// enough to tell a group from one person.
-    func cloudPreviewPasses(_ image: UIImage, kind: String) -> (passes: Bool, note: String, faceRatio: CGFloat) {
-        guard let cgImage = image.cgImage else { return (false, "unreadable", 0) }
+    func cloudPreviewPasses(_ image: UIImage, kind: String) -> (passes: Bool, note: String, faceRatio: CGFloat, look: String) {
+        guard let cgImage = image.cgImage else { return (false, "unreadable", 0, "unsure") }
         let faces = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cgImage: cgImage, orientation: Self.cgOrientation(image.imageOrientation), options: [:])
             .perform([faces])
         let faceCount = faces.results?.count ?? 0
         let faceRatio = faces.results?.map(\.boundingBox.width).max() ?? 0
-        guard faceCount <= 1 else { return (false, "\(faceCount) faces", faceRatio) }
+        guard faceCount <= 1 else { return (false, "\(faceCount) faces", faceRatio, "unsure") }
         let shape = kind == "selfie" ? selfieShape(image) : fullLengthShape(image)
-        return (shape.passes, shape.passes ? "\(faceCount) face" : "\(faceCount) face, not one standing person: \(shape.why)", faceRatio)
+        // What the small copy looks like, for the download order — see `cloudTypeFromPreview`:
+        // narrow shoulders say side; wide shoulders with the face to the camera say front;
+        // anything else, three-quarter looks included, is unsure and fetched like a side.
+        var look = kind == "selfie" ? "selfie" : "unsure"
+        if shape.passes, kind != "selfie", Self.cloudTypeFromPreview {
+            let body = bodyCheck(in: cgImage, orientation: Self.cgOrientation(image.imageOrientation), face: faces.results?.first?.boundingBox)
+            let yaw = faces.results?.first?.yaw?.doubleValue ?? 0
+            if let spread = body.shoulderSpread {
+                if spread < Self.sideShoulderSpread { look = "side" }
+                else if spread >= Self.threeQuarterShoulderSpread, abs(yaw) < Self.cloudPreviewFrontYaw { look = "front" }
+            }
+        }
+        return (shape.passes, shape.passes ? "\(faceCount) face" : "\(faceCount) face, not one standing person: \(shape.why)", faceRatio, look)
     }
 
     // MARK: - Selfie check
