@@ -20,6 +20,15 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.35] — 2026-12-08
+
+### Mobile
+
+- **The scan ring keeps its last 5% for the end checks.** The counted part
+  (photos and downloads) runs to 95%; the ring sits there while the host runs
+  its end-of-scan checks and reads 100% with scan complete. In 1.3.34 it read
+  100% through those checks (`RING_SCAN_CAP`).
+
 ## [1.3.34] — 2026-12-08
 
 ### Mobile

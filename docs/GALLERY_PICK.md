@@ -1194,6 +1194,15 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### 1.3.35 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The scan fills the ring to 95%; the last 5% is the host's end-of-scan checks,
+  done at scan complete (`RING_SCAN_CAP`).
+
 ### 1.3.34 — 8 December 2026
 
 **Controller:** update recommended for libraries mostly in iCloud. The per-scan
