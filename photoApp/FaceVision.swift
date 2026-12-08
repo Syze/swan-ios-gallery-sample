@@ -508,7 +508,10 @@ extension ViewController {
                     .flatMap { $0.width > cgImage.width ? $0 : nil }
                 // A photo that came from iCloud has no bigger copy on the phone. Fetch
                 // one just large enough for the face floor, not the full original.
-                if largerCache == nil, lastLoadFromCloud, Self.cloudDownloadsAllowed {
+                // Not past the iCloud pass's limit — see `cloudHardStop`.
+                let pastLimit = Self.cloudHardStop && (cloudLargerDeadline.map { Date() > $0 } ?? false)
+                if pastLimit, largerCache == nil, lastLoadFromCloud { cloudLargerSkipped += 1 }
+                if largerCache == nil, lastLoadFromCloud, Self.cloudDownloadsAllowed, !pastLimit {
                     let ratio = faces.map(\.boundingBox.width).max() ?? 0
                     let needed = min(Self.fullResPixels, max(Self.loadPixels * 1.5, Self.minFacePixels / max(ratio, 0.01) * 1.25))
                     let fetched = loadFromCloudResult(asset: asset, pixels: needed, timeout: Self.cloudTimeoutNow)

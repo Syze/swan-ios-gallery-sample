@@ -229,6 +229,7 @@ final class LibraryScan {
         queue.maxConcurrentOperationCount = ViewController.cloudOnMobile ? ViewController.cloudParallelMobile : ViewController.cloudParallel
         cloudQueue = queue
         controller?.cloudLargerDownloads = 0
+        controller?.cloudLargerSkipped = 0
         controller?.stageMs = [:]
         memoryPeak = ViewController.residentMB()
         FaceRecognizer.timing = { [weak controller] stage, ms in controller?.stageMs[stage, default: 0] += ms }
@@ -789,6 +790,8 @@ final class LibraryScan {
         cloudPassStarted = Date()
         let deadline = cloudPassStarted.addingTimeInterval(ViewController.cloudTail)
         let hardDeadline = cloudPassStarted.addingTimeInterval(ViewController.cloudTailMax)
+        if ViewController.cloudHardStop { controller?.cloudLargerDeadline = hardDeadline }
+        defer { controller?.cloudLargerDeadline = nil }
         var cloudExtended = false
         for job in cloudJobs {
             guard controller?.scanGeneration == generation else {
@@ -1246,6 +1249,7 @@ final class LibraryScan {
         summary["cloudPreviewOut"] = cloudPreviewOut
         if !cloudThumbnailOut.isEmpty { summary["cloudThumbnailOut"] = cloudThumbnailOut }
         summary["cloudLargerDownloads"] = controller?.cloudLargerDownloads ?? 0
+        summary["cloudLargerSkipped"] = controller?.cloudLargerSkipped ?? 0
         summary["cloudDownloaded"] = cloudDownloaded
         summary["cloudFailed"] = cloudFailed
         // Why they failed: diskFull (Photos refuses to download on a nearly

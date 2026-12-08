@@ -135,6 +135,10 @@ final class ViewController: UIViewController {
     var lastLoadFromCloud = false
     /// Larger copies downloaded from iCloud for a small face, this scan.
     var cloudLargerDownloads = 0
+    /// Bigger copies the iCloud pass did not fetch because its limit had passed — see `cloudHardStop`.
+    var cloudLargerSkipped = 0
+    /// Set by the scan for the iCloud pass: past this moment no bigger copy is fetched.
+    var cloudLargerDeadline: Date?
 
     /// Why the last `loadPhoto` came back empty, for the scan log.
     var lastLoadNote = ""
@@ -269,6 +273,10 @@ final class ViewController: UIViewController {
     /// the wait after the local pass does not stretch: a slow link is a bounded loss.
     static let cloudSlowLinkEnabled = true
     static let cloudSlowLinkTimeouts = 3
+    /// The iCloud pass ends at `cloudTailMax` whatever is still queued or downloading, and
+    /// past that moment a photo whose face is too small is not fetched bigger either: that
+    /// fetch, up to the per-photo limit each, is what once stretched a pass to ten minutes.
+    static let cloudHardStop = true
 
     /// True when online. Mobile data and Low Data Mode are allowed; the caps limit the cost.
     static var cloudDownloadsAllowed: Bool {

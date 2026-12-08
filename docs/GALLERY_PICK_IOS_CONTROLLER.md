@@ -76,7 +76,9 @@ Every step of finding and filtering photos is on the device:
    the local pass for
    downloads still in progress, and up to 90 seconds while a photo the small
    copy confirmed is still coming down (a library that is all in iCloud has
-   nothing to match until then). All are constants in the controller.
+   nothing to match until then). Past that limit nothing more is fetched, not
+   even the bigger copy a small face would otherwise get (`cloudHardStop`).
+   All are constants in the controller.
    Downloads still queued when that wait ends are cancelled; nothing is
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or

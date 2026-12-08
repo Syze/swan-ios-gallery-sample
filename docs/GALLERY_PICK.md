@@ -1151,7 +1151,8 @@ left (`cloudStrongFirst`). After three small copies in a row time out or fail,
 no more start, the queued ones are dropped and the scan ends without waiting
 (`cloudSlowLinkEnabled`). Otherwise the scan waits 30s after the local pass
 for the rest, and up to 90s while a photo the small copy confirmed is still
-coming down. Every other iCloud-only photo is skipped. A
+coming down. That 90s is a hard stop: past it nothing more is fetched, not even
+the bigger copy a small face would otherwise get (`cloudHardStop`). Every other iCloud-only photo is skipped. A
 photo the cap or the link left is tried again next scan; one a download judged
 is decided from the scan store without another download. All of it is counted
 and logged.
@@ -1193,6 +1194,17 @@ Every release has its own address, for example
 - **The page reports its version** in the `WEB_READY` message (`version`), and the
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
+
+### 1.3.36 — 8 December 2026
+
+**Controller:** update recommended. The iCloud pass now ends at its 90 second
+limit whatever is still queued or downloading; past it no bigger copy is fetched
+for a small face (`cloudHardStop`). One scan on mobile data had run ten minutes
+on those fetches.
+
+**Flow**
+
+- The progress ring shows no number inside (`RING_SHOW_PERCENT` off).
 
 ### 1.3.35 — 8 December 2026
 

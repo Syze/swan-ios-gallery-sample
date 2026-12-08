@@ -20,6 +20,20 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.36] — 2026-12-08
+
+### Mobile
+
+- **The ring shows no percentage.** The number inside the progress ring is off
+  (`RING_SHOW_PERCENT`); screen readers still get the value.
+- **The iCloud pass ends at its 90 second limit, whatever is still queued.**
+  A photo whose face was too small was fetched bigger inside the pass, up to 30
+  seconds each on mobile data, and 41 of those stretched one scan to ten minutes.
+  Past the limit no bigger copy is fetched and the photo counts as face too small
+  (`cloudHardStop`; the report counts `cloudLargerSkipped`). The limit itself is
+  unchanged: 30 seconds after the local pass, 90 while a confirmed photo is
+  still coming down.
+
 ## [1.3.35] — 2026-12-08
 
 ### Mobile
