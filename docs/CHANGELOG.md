@@ -20,6 +20,23 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.39] — 2026-12-08
+
+### Mobile
+
+- **The plus opens a menu, not a sheet.** The bar's plus now opens a card just
+  above the bar with one row per way to add a photo, each a direct action:
+  "Choose from camera roll" (Search more with full access, Load more with
+  limited, only when there is something to fetch) and "Take it now" (the camera
+  for this type, only while the type is still short). The plus reads as an X
+  while the card is open; a tap on it, or anywhere outside the card, closes it
+  (`GalleryAddSheet`). The card's rows and its X did not act in 1.3.38: the
+  gallery lives in a shadow root, and the page-level listener saw every tap as
+  one on the host. A clear backdrop inside the gallery takes them now.
+- **Bar sizes from the design.** Pill and Next share the bar's width equally,
+  both 48 px tall; the pill's ring is 30 px with a 15 px bold percent beside
+  it; the plus is a 48 px circle between them.
+
 ## [1.3.38] — 2026-12-08
 
 ### Mobile

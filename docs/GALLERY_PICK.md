@@ -1201,6 +1201,20 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### 1.3.39 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The bar's plus opens a card above the bar with one row per way to add a
+  photo, each a direct action: "Choose from camera roll" (Search more or Load
+  more, when there is something to fetch) and "Take it now" (while the type is
+  short). The plus reads as an X while the card is open and closes it; so does
+  a tap outside. In 1.3.38 the rows and the X did not act.
+- Bar sizes match the design: pill and Next share the width, 48 px tall, a
+  30 px ring in the pill, a 48 px plus.
+
 ### 1.3.38 — 8 December 2026
 
 **Controller:** update required for "Search more photos" to be worth a tap.
