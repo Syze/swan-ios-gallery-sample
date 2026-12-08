@@ -20,6 +20,28 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.41] — 2026-12-08
+
+### Mobile
+
+- **Per-type screen headings reworded.** Selfie: "The clearest selfie is
+  chosen." / "Swap it if another shows your face better." Front: "Your best
+  full body photos." / "Swap any for one in fitted clothes that shows your
+  whole body." Side: "Check these are you." / "Swap any for one that shows
+  your whole body from the side." (`pickerPage.selfieStepHeadingTitle`,
+  `…StepSubHeadingTitle` and the front and side pairs.)
+
+## [1.3.40] — 2026-12-08
+
+### Mobile
+
+- **Intro slides reworded.** The five lines now read: "First, take a selfie.
+  It's what finds the photos of you." / "Then allow access to your photos. They
+  never leave your iPhone." / "Screenshots and anything private are never
+  looked at." / "Your selfie finds the photos of you, right on your iPhone." /
+  "You choose which ones to use, and only those are sent." Android says
+  "phone" for "iPhone" (`libraryIntroPage.slide1Text` … `slide5Text`).
+
 ## [1.3.39] — 2026-12-08
 
 ### Mobile

@@ -77,7 +77,7 @@ Intro ─> Gender* ─> Height** ─> How it works ─> Selfie ─> Selfies (1 o
 6. **Searching** — your app scans the library. Matches stream in as they are
    found, straight into the first of the three picking screens. The scan walks
    the whole window — see [Scanning the window](#scanning-the-window).
-7. **Selfies (1 of 3)** — "Which selfie do you like best?" over a grid of the
+7. **Selfies (1 of 3)** — "The clearest selfie is chosen." over a grid of the
    selfies found so far, filling as the scan runs, with the scan's progress bar
    and count in the footer. The tiles and Next are held until the scan ends
    (`SELFIE_STEP_WAITS_FOR_SCAN`); then Next enables as soon as one selfie is
@@ -89,9 +89,9 @@ Intro ─> Gender* ─> Height** ─> How it works ─> Selfie ─> Selfies (1 o
    matches; the rest of each grid follows by the host's `order` (its `score`
    from an older host), best first. Every pick, selfie, front or side, can be
    unticked and swapped for another of its type (`LOCK_PRESELECTED_BODY` off).
-8. **Fronts (2 of 3)** — "Pick two from the front." over the fronts only, the
-   same way; Next needs two ticked. **Sides (3 of 3)** — the sides (a
-   three-quarter counts as a side); Continue needs two ticked and starts the
+8. **Fronts (2 of 3)** — "Your best full body photos." over the fronts only,
+   the same way; Next needs two ticked. **Sides (3 of 3)** — "Check these are
+   you." over the sides (a three-quarter counts as a side); Continue needs two ticked and starts the
    upload and the build. Continue waits for the scan to end
    (`CONTINUE_STOPS_SCAN` off). Back goes to the previous screen; Back on
    the first starts over. Only a type the screen's slot is still short of can
@@ -1200,6 +1200,28 @@ Every release has its own address, for example
 - **The page reports its version** in the `WEB_READY` message (`version`), and the
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
+
+### 1.3.41 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The selfie, front and side screens are reworded around the picks already
+  made: "The clearest selfie is chosen." / "Swap it if another shows your face
+  better."; "Your best full body photos." / "Swap any for one in fitted
+  clothes that shows your whole body."; "Check these are you." / "Swap any
+  for one that shows your whole body from the side."
+  (`pickerPage.selfieStepHeadingTitle` and friends).
+
+### 1.3.40 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The five intro slides are reworded (`libraryIntroPage.slide1Text` …
+  `slide5Text`; Android says "phone" for "iPhone").
 
 ### 1.3.39 — 8 December 2026
 
