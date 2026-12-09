@@ -18,12 +18,12 @@ enum SwanEnvironment {
     /// whose versions are numbered separately from production's.
     var pageURL: URL {
         switch self {
-        case .sandbox: return URL(string: "https://dhua7f26rck7x.cloudfront.net/v1.3.42/index.html")!
-        case .production: return URL(string: "https://swan-mobile-web-component.swan.so/v1.3.21/index.html")!
+        case .sandbox: return URL(string: "https://dhua7f26rck7x.cloudfront.net/v1.3.43/index.html")!
+        case .production: return URL(string: "https://swan-mobile-web-component.swan.so/v1.3.22/index.html")!
         }
     }
 
-    /// The version segment of `pageURL`, e.g. "v1.3.21".
+    /// The version segment of `pageURL`, e.g. "v1.3.22".
     /// Empty in production, so only sandbox builds show it.
     var versionLabel: String {
         guard self == .sandbox else { return "" }
