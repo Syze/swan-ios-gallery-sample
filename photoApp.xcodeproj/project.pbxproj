@@ -204,6 +204,11 @@
 				INFOPLIST_KEY_CFBundleDisplayName = SWAN;
 				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					PhotosUI,
+				);
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -360,6 +365,11 @@
 				INFOPLIST_KEY_CFBundleDisplayName = SWAN;
 				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					PhotosUI,
+				);
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;

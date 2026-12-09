@@ -14,12 +14,17 @@ final class ScanStore {
     static let enabled = true
 
     /// Bump when a rule changes the stored verdicts, so old records are ignored and rebuilt.
-    static let rulesVersion = 13
+    /// The two iCloud verdicts need no bump: they carry the gate values they were judged with
+    /// (`cloudGate`), and go stale on their own when those change.
+    static let rulesVersion = 14
 
     /// Why a photo was judged. Nothing that depends on the selfie is stored.
     enum Verdict: String, Codable {
         /// Decided from the photo alone; the selfie plays no part.
         case noFace, group, faceTooSmall, otherPeople, animal, notFullBody, unusableFace, tooLarge, sensitive
+        /// No face on the render, and none on the head crop either — see `scanFaceRetryEnabled`.
+        /// A plain `noFace` is from before the second look existed, and gets it once.
+        case noFaceChecked
         /// iCloud-only photo whose thumbnail showed no selfie or standing person.
         /// Used only until the photo has a copy on the phone.
         case cloudThumbnail
@@ -42,6 +47,8 @@ final class ScanStore {
         var faces: [Data]
         /// The reason, for the console, such as "3 faces".
         var note: String?
+        /// For the two iCloud verdicts: the gate values the thumbnail was judged with — see `cloudGate`.
+        var gate: String?
 
         var vectors: [[Float]] {
             faces.map { data in data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } }
@@ -137,12 +144,20 @@ final class ScanStore {
         (asset.modificationDate ?? asset.creationDate ?? .distantPast).timeIntervalSince1970
     }
 
-    /// The record for a photo, if it is current: same modified date, same rules.
+    /// The values the iCloud shape tests read, as a stamp: a `cloudThumbnail` or `cloudSmallCopy`
+    /// record judged with other values is stale, and the photo is looked at again.
+    static var cloudGate: String {
+        "\(ViewController.cloudPersonHeight)/\(ViewController.bystanderRatio)/\(ViewController.selfieFaceRatio)"
+    }
+
+    /// The record for a photo, if it is current: same modified date, same rules, and for an
+    /// iCloud verdict the same gate values.
     func record(for asset: PHAsset) -> Record? {
         lock.lock(); defer { lock.unlock() }
         guard let record = records[asset.localIdentifier],
               record.version == Self.rulesVersion,
               record.modified == Self.stamp(asset) else { return nil }
+        if record.verdict == .cloudThumbnail || record.verdict == .cloudSmallCopy, record.gate != Self.cloudGate { return nil }
         return record
     }
 
@@ -150,8 +165,9 @@ final class ScanStore {
     func remember(_ asset: PHAsset, _ verdict: Verdict, faces: [[Float]] = [], note: String? = nil) {
         let data = faces.map { vector in vector.withUnsafeBufferPointer { Data(buffer: $0) } }
         lock.lock(); defer { lock.unlock() }
+        let cloud = verdict == .cloudThumbnail || verdict == .cloudSmallCopy
         records[asset.localIdentifier] = Record(verdict: verdict, modified: Self.stamp(asset), version: Self.rulesVersion,
-                                                faces: verdict == .candidate ? data : [], note: note)
+                                                faces: verdict == .candidate ? data : [], note: note, gate: cloud ? Self.cloudGate : nil)
         writtenCount += 1
         unsaved += 1
     }

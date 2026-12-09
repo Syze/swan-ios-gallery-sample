@@ -18,8 +18,8 @@ enum SwanEnvironment {
     /// whose versions are numbered separately from production's.
     var pageURL: URL {
         switch self {
-        case .sandbox: return URL(string: "https://dhua7f26rck7x.cloudfront.net/v1.3.24/index.html")!
-        case .production: return URL(string: "https://swan-mobile-web-component.swan.so/v1.3.20/index.html")!
+        case .sandbox: return URL(string: "https://dhua7f26rck7x.cloudfront.net/v1.3.42/index.html")!
+        case .production: return URL(string: "https://swan-mobile-web-component.swan.so/v1.3.21/index.html")!
         }
     }
 

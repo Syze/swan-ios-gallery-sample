@@ -43,10 +43,9 @@ FeaturePrint revision 2, which needs iOS 17.
 ## What the user sees
 
 ```
-Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker ─┬─> Building ─> Preview
-                                                     │           │
-                                                     │           └─> Take it now ─┘
-                                                     └─> Camera (no matches at all)
+Intro ─> Gender* ─> Height** ─> How it works ─> Selfie ─> Selfies (1 of 3) ─> Fronts (2 of 3) ─> Sides (3 of 3) ─> Building ─> Preview
+                                                             │                  │                  │
+                                                             └─ guide + camera ─┴─ guide + camera ─┴─ guide + camera   (a type with no match)
 
  * skipped when userDetails.gender is supplied and is male or female
 ** skipped when userDetails.heightInCm is supplied and inside 152–213 cm (5'0"–7'0")
@@ -58,7 +57,11 @@ Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker �
    one, because the value only selects a body model and a garment fit.
 3. **Height** — collected in centimetres. **Skipped entirely** if you pass a
    usable `heightInCm` — see [Component props](#component-props).
-4. **Selfie** — one photo, used only as the reference for matching. It never
+4. **How the search works** — a grid of placeholder tiles in which one photo
+   appears and is ticked, on a loop, with "Finding your photos happens on your
+   phone." and a note that the phone will ask for photo access next. Behind
+   `SHOW_LIBRARY_INTRO`; text keys `libraryIntroPage`.
+5. **Selfie** — one photo, used only as the reference for matching. It never
    leaves the device. A face guide sits over the preview: an oval with one hint
    at a time ("Move closer", "Move your face to the center"), green when the
    face fits, and the button enables only then. Once green it stays green
@@ -71,49 +74,63 @@ Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker �
    camera is shown and the button enables anyway. Your app then checks the
    photo — one face, looking at the camera — and sends it back for a retake
    when it is not, with the reason shown on this screen.
-5. **Searching** — your app scans the library. Matches stream in as they are
-   found; the screen switches to the grid on the first one. The scan walks the
-   whole window — see [Scanning the window](#scanning-the-window).
-6. **Picker** — the grid fills as the scan runs. When it ends, the top-ranked
-   photo of each type the Muse needs, **1 selfie, 2 front, 2 side**, is
-   selected and moved to the front of the grid, ticked (fewer when the library
-   is short of a type: a selfie from Tier A, or with none the best Tier B
-   selfie scoring 0.60 or more, the second front and side
-   only from a different session), chosen from the verdicts the host sent
-   with the matches; the rest of the grid follows by the host's `order`
-   (its `score` from an older host), best first.
-   That is the one moment tiles move. The user can change any of
-   them; a coverage row tracks what the selection still needs. The grid shows
-   every selfie, but a front or side only while it is selected (the scan's
-   picks and camera shots), so until the scan ends it holds selfies only; a
-   front or side the scan could not find is taken with the camera
-   (`SHOW_ONLY_SELFIES_AND_PICKS`). Only a type the
-   selection is still short of can be picked: with the selfie put down, only
-   selfies stay tappable, and the same for front and side. Front and side
-   shots must be full length; a selfie is exempt. Nothing uploads until Build
-   is tapped.
-
-7. **Load more photos** — shown only when the user granted **limited** photo
-   access. It reopens the iOS picker so they can share more; the host reports
-   what was added and the scan runs again, merging into the grid they already
-   have.
-8. **Take it now** — when the selection cannot reach coverage from the library
-   alone, the primary button becomes *Take it now* and opens the camera for the
-   missing angles. The camera stays open between shots: a good shot fills its
-   marker in the row above the preview and the heading moves to the next
-   missing angle, a wrong or unusable shot shows a notice, and with every
-   angle covered the page returns to the picker by itself (Back does too,
-   keeping the shots). Each photo is handed to your app **in memory only** — it is
-   never written to the photo library — and comes back as an ordinary grid
-   tile, selected when it fits a slot. Capped at 12 per run.
-9. **Camera fallback** — only when the scan matched **nothing at all**, the user
-   photographs themselves five times in the picker's order: the selfie, two
-   fronts, two sides. Those skip matching.
-10. **Building** — the photos upload, the Muse is requested, and a websocket
+6. **Searching** — your app scans the library. Matches stream in as they are
+   found, straight into the first of the three picking screens. The scan walks
+   the whole window — see [Scanning the window](#scanning-the-window).
+7. **Selfies (1 of 3)** — "The clearest selfie is chosen." over a grid of the
+   selfies found so far, filling as the scan runs, with the scan's progress bar
+   and count in the footer. The tiles and Next are held until the scan ends
+   (`SELFIE_STEP_WAITS_FOR_SCAN`); then Next enables as soon as one selfie is
+   ticked. When the scan ends, the top-ranked photo
+   of each type the Muse needs, **1 selfie, 2 front, 2 side**, is ticked for
+   any slot the user has not filled (a selfie from Tier A, or with none the
+   best Tier B selfie scoring 0.60 or more; the second front and side only
+   from a different session), chosen from the verdicts the host sent with the
+   matches; the rest of each grid follows by the host's `order` (its `score`
+   from an older host), best first. Every pick, selfie, front or side, can be
+   unticked and swapped for another of its type (`LOCK_PRESELECTED_BODY` off).
+8. **Fronts (2 of 3)** — "Your best full body photos." over the fronts only,
+   the same way; Next needs two ticked. **Sides (3 of 3)** — "Check these are
+   you." over the sides (a three-quarter counts as a side); Continue needs two ticked and starts the
+   upload and the build. Continue waits for the scan to end
+   (`CONTINUE_STOPS_SCAN` off). Back goes to the previous screen; Back on
+   the first starts over. Only a type the screen's slot is still short of can
+   be ticked. Front and side shots must be full length; a selfie is exempt.
+   Nothing uploads until Continue is tapped. Behind `PICKER_PER_TYPE`; off, the
+   three screens are one grid of every type with a Build button. The grid is
+   two columns of rounded tiles, four to a screen, each photo shown whole and
+   fading in as it loads; a ticked tile is outlined and shows a tick, no number.
+9. **A type with no match** — once the scan has ended, a screen whose type was
+   never found shows a guide instead of its grid: a good and a bad example
+   ("A selfie / Just you, face clearly visible. / Nobody else in the frame.",
+   "From the front", "From the side / Not facing the camera, not angled."),
+   and a button that opens the camera for that type. The camera stays open
+   between shots: a good shot fills its marker in the row above the preview, a
+   wrong or unusable shot shows a notice, and once the type has what it needs
+   the page returns to the same screen by itself with the shot ticked (Back
+   does too, keeping the shots). Each photo is handed to your app **in memory
+   only** — it is never written to the photo library — and comes back as an
+   ordinary grid tile. Capped at 12 per run. A screen with some but not enough
+   of its type keeps its grid, and its one button switches from Next to
+   *Take it now — front* until the type has what it needs. With no
+   match at all the user walks the three guides in turn: selfie, front, side.
+   While the scan still runs an empty screen shows the progress bar, never the
+   guide. Text keys `photoTypeGuidePage`.
+10. **Load more photos** — shown only when the user granted **limited** photo
+   access, on every screen and on a guide. It reopens the iOS picker so they
+   can share more; the host reports what was added and the scan runs again,
+   merging into the grids they already have; the screen they are on stays.
+   While that pass runs the screen locks like the first scan: the progress bar
+   and count show, tiles, Next and Continue are held (`LOAD_MORE_LOCKS_PICKER`).
+   Photos judged by an earlier pass are not looked at again; their stored
+   verdicts and scores are reused, so only the newly shared photos cost time.
+   The pre-selection then fills only the slots still empty, from the new
+   photos; a pick already ticked is never swapped.
+11. **Building** — the photos upload, the Muse is requested, and a websocket
    reports progress until the build settles. The chosen photos slide past
    meanwhile; with the phone's Reduce Motion on, they fade one into the next
    instead (`BUILDING_FADE_WHEN_REDUCED_MOTION`).
-11. **Preview** — the finished Muse's rendered views, in a carousel.
+12. **Preview** — the finished Muse's rendered views, in a carousel.
 
 ---
 
@@ -125,6 +142,7 @@ Intro ─> Gender* ─> Height** ─> Selfie ─> Searching ─┬─> Picker �
 |---|---|
 | `NSPhotoLibraryUsageDescription` | **Required.** The scan reads the library. |
 | `NSCameraUsageDescription` | **Required.** The selfie and camera fallback. |
+| `PHPhotoLibraryPreventAutomaticLimitedAccessAlert` = YES | **Recommended.** Stops iOS's own "Select More Photos / Keep Current Selection" alert under limited access. The page has its own *Load more photos* button, and the system alert's picker could be up when that button asked for another, which ends the app. |
 
 Missing either and iOS terminates the app on first access.
 
@@ -175,6 +193,14 @@ received — with no error on either side.
 The SDK must be served over **https**. `getUserMedia` requires a secure context,
 so the selfie screen cannot open the camera from an insecure origin.
 
+The selfie screen asks the camera for a square (1280×1280); the photo screens
+(capture and top-up) ask for upright 3:4 (1440×1920) so a full-length shot fits
+head to feet. Android reads the two sides the other way round and answers that
+request with a landscape 1920×1440 stream, so when a photo screen gets a
+landscape stream it asks again with the sides swapped
+(`CAMERA_PORTRAIT_RETRY`); the `[swan/camera]` log lines show the stream and
+capture sizes.
+
 ### Photo delivery
 
 Photos reach the page one of two ways. Both are supported; the page detects
@@ -215,7 +241,7 @@ component was developed and tested against.
 
 | Framework | Used for |
 |---|---|
-| `Photos` / `PhotosUI` | Enumerating the library, fetching image data, the limited-access picker |
+| `Photos` / `PhotosUI` | Enumerating the library, fetching image data, the limited-access picker. **Link `PhotosUI` explicitly** (Link Binary With Libraries, or `-framework PhotosUI` in Other Linker Flags): the picker call is an extension on `PHPhotoLibrary` that Swift does not auto-link, and without the framework loaded the call throws `unrecognized selector` and ends the app. |
 | `Vision` | Face detection, face feature prints, body-pose joints |
 | `SensitiveContentAnalysis` | Filtering explicit photos (iOS 17+, optional) |
 | `WebKit` | The WebView, the bridge, the custom photo scheme |
@@ -242,7 +268,8 @@ component was developed and tested against.
   the UI otherwise.
 - **Never download the library to scan it,** or the scan stalls on network
   fetches. The one exception is bounded: iCloud-only photos whose thumbnail
-  looks like a selfie, a capped number per scan, over Wi-Fi only.
+  looks like a selfie or one standing person, a capped number per scan, the
+  best thumbnails first.
 - **Serve captured photos by id exactly like a `PHAsset`.** After
   `GALLERY_CAPTURE_PHOTO`, the same id comes back through `GALLERY_THUMBNAILS`
   and `GALLERY_FULL_IMAGE`, and the page does not know or care which kind it is.
@@ -558,7 +585,7 @@ through `window.postMessage`.
 | `GALLERY_THUMBNAILS` | `{ assetId }` | Reply `onGalleryThumbnails` |
 | `GALLERY_CAPTURE_PHOTO` | `{ id, dataURI, shot }` | Hold in memory, reply `onGalleryPhotoAnalysis` with `captured: true` |
 | `GALLERY_CLEAR_CAPTURES` | — | Drop every photo taken in this run |
-| `GALLERY_PICK_MORE` | — | `presentLimitedLibraryPicker`, reply `onGalleryPickedMore` |
+| `GALLERY_PICK_MORE` | — | `presentLimitedLibraryPicker`, reply `onGalleryPickedMore`. Send `onGalleryPickMore` first: `opened`, or `blocked` with the reason when something is already presented (never present twice; that ends the app) |
 | `GALLERY_RESET` | — | Drop all per-run state |
 | `GALLERY_TOKEN_EXPIRED` | — | The session token was refused (401) during the build wait: mint a new session and send `RENDER_COMPONENT` again with it; the page retries the call once |
 | `OPEN_SETTINGS` | — | `UIApplication.open(settings URL)` |
@@ -628,12 +655,14 @@ token server.
 | Message | Payload |
 |---|---|
 | `RENDER_COMPONENT` | `{ componentName: "GalleryPick", props: { … } }` — see [Rendering the component](#rendering-the-component) |
-| `onGalleryMatchFound` | `{ assetId, type, isFullBody, kneeUp?, distance?, score?, tier?, usable?, outfit?, wideEyes?, order?, orderParts?, takenAt?, scoreParts?, scorePenalties?, scoreFilter?, scoreInputs?, scoreReasons?, scoreSignals?, dupGroup?, done, total }` — `type` is `selfie`, `front`, `side` or `three-quarter` (a body turned 30° to 45°, which fills a side slot; from hosts with the v2 sort); `kneeUp` is true for a head-to-knee photo, which the picker pre-selects only when no head-to-toe photo is left for the slot (the current controller's knee rule is off, so it sends none); `distance` is the host's match distance, lower is closer; `score` is the host's ranking of the photo for the Muse, higher is better: for a selfie the v2 score T (0–1, see GALLERY_PICK_SCORE.md), for a front, three-quarter or side the body score T (0–1, see GALLERY_PICK_SCORE.md), 0 when gated; `tier` is `A` or `B` on a selfie (Tier A at 0.70 and over, also Tier B when the eyes are under 90 px apart in the original) and on a front or side (Tier A at 0.60 and over, Tier B from 0.45), left out on a front or side under 0.45, gated, sitting, or whose torso width could not be read (reason `torso unread`); `usable` (fronts and sides) is false under 0.45, when gated or with the torso unread, and the picker never pre-selects such a photo; `outfit` (fronts and sides) is `{ torso, legs }`, each the CIELAB mean `[L, a, b]` of that part of the clothing, either missing when it could not be read; `wideEyes` is true on a selfie with the eyes held wide or the brows raised; `order` is the host's order for the grid and the pre-selection, higher first: Tier A above every Tier B, and within Tier A the score with recency and, for selfies, the person's own choices (favourite, edited, kept from a burst); `takenAt` is the capture time in ms since 1970; `dupGroup` is shared by photos that repeat one shot. The picker sorts the grid by `order` when every photo carries it, else by `score`. It pre-selects the top photo of each type, one per `dupGroup`: a selfie from Tier A, or with none the best Tier B selfie at `score` 0.60 or more with `eyeSpacingPx` 90 or more, a selfie marked `wideEyes` only when no other is left, a front or side from Tier A (`score` 0.60 or more) and not marked `usable: false`, or with no Tier A left for the slot the best usable Tier B one, and the second front and the second side from a different session (at least an hour from the first by `takenAt`) or from the same session when the `outfit` colours differ by 20 or more; with none the slot stays empty. Once picked, a front or side stays selected, and a tap shows a short notice instead; a repeat of a shot already picked only when every photo of a new shot scores under 0.5 (fronts and sides) or no fresh Tier A selfie is left. Without `order`, `tier` or `takenAt` (an older host) it ranks by `score`, else the closest by `distance`, else the newest. Analytics only, sent with `score`: `scoreParts` is each signal 0–1 (for a selfie the six v2 groups `pose`, `light`, `gaze`, `expression`, `visibility`, `detail`; for a front or side `torso`, `legs`, `arms`, `openness`, `quality`), `scorePenalties` is sent only by a controller with the v2 scores switched off, `scoreFilter` is what set it to 0 (for a front or side `body under 400 px`, `blurred body`, `objects over N% of the body`, `loose garment`, `document`; for a selfie `sunglasses`, `hand over face`, `hand near face`, `face cut by the frame`, `blurred`, `eyes closed`, `one eye closed`, `document`, `head pitched` (past 12°), `head turned`, `head tilted` (roll 30° or more), `mouth open`, `teeth showing`, `looking away`, `looking up`, `looking down`, `camera below`, `camera above`, `too dark` (ISO 2500 and over), and, withdrawn at the end of the scan through `dropped`, `blurred against usual`, `exposure`, `too close`, `no camera data`, `cap or hat`, `scarf or high collar`, `hairline covered`, `jaw covered`, `face covered`), and `scoreInputs` is the raw readings the parts were worked out from (`yaw`, `pitch`, `roll` in degrees, `faceWidth` in pixels, `quality`, `brightness`, `clipped`, `backlight`, `blur`, `smile`, `jawOpen`, `blink`, `browUp`, `squint`, `eyeWide`, `teeth`, `pucker`, `funnel`, `press`, `browDown`, `sunglasses`, `cap`, `handOnFace`, `handNearFace`, `dressy`, `busy`; for a front or side also the body readings: `torsoRatio`, `thighL`/`thighR`, `shinL`/`shinR`, `armWidth`, per region `torsoFit`, `torsoOutline`, `torsoLight`, `torsoSkin` and the same for `legs` and `arms`, `capTorso`, `capLegs`, `capArms` when a garment capped a region, `objTorso`, `objLegs`, `objArms`, `objBody` as the share under objects, `kneeDrop`, `thighTilt`, `kneeAngle`, `torsoTilt`, `sitting`, `armsCrossed`, `handsHidden`, `legsCrossed`, `sharpness`, `bodyPx`; for a selfie also `cameraCm`, `irisPx`, `eyeSpacingPx` in the original's pixels, `focal35` in mm equivalent, `focalAssumed` and `cameraData` as 1 or 0, `mpPitch`, `mpYaw`, `mpRoll` (the MediaPipe face model's head angle in degrees, pitch positive when the camera looks up at the face; the pitch is the one the selfie gate and pose group use), `faceRatio` (nose to brow over nose to chin), `gazeUp`, `gazeDown`, `gazeSide`, `eyeYaw`, `eyePitch` (where the eyes point in the head, in degrees, yaw positive toward the image's right, pitch positive downward; logged only), `iso` and `exposureMs` (the camera's ISO and shutter time from the metadata; logged only), `faceDetail` (fine detail on the face, for the blur gate, which compares selfies taken with the camera within 60 cm), `lidGap` and `skinSideRatio` (eye openness and light evenness on the skin; logged only), `gazeRestYaw`, `gazeRestPitch` (the gaze resting point the selfie was measured from: the shopper's start-of-flow selfie, or the default), and `coverHairline`, `coverJaw`, `coverFace` 0–1 when the segmenter read the photo). For the score sheet: `scoreReasons` lists what held each part under 1 (for a selfie the lowest signal of each group, e.g. `camera 32 cm`; for a front or side the body's reasons and the outfit multiplier, e.g. `busy top ×0.80`); `scoreSignals` (selfies) maps each of the six groups to every signal behind it, `{ why, value, how }` with the value 0–1 and `how` the working behind it (the reading against its curve, e.g. `(37.8 − 25) ÷ (40 − 25) = 0.85`, or the line that capped it), the lowest setting the group and an empty list scoring 1; `orderParts` (Tier A) is `{ recency }` and on a selfie also `{ choices, personal }`, the pieces of `order`. A selfie sent a second time just before `onGalleryScanComplete` carries `rescored: true`: it was scored again from the shopper's own gaze resting point, and its values replace the first ones. The page passes them on in `onImageSelect`, and sends the selected photos' details to Swan's analytics (no photo ids, no images). |
+| `onGalleryMatchFound` | `{ assetId, type, isFullBody, kneeUp?, cropped?, distance?, score?, tier?, usable?, outfit?, wideEyes?, order?, orderParts?, takenAt?, scoreParts?, scorePenalties?, scoreFilter?, scoreInputs?, scoreReasons?, scoreSignals?, dupGroup?, done, total }` — `type` is `selfie`, `front`, `side` or `three-quarter` (a body turned 30° to 45°, which fills a side slot; from hosts with the v2 sort); `kneeUp` is true for a head-to-knee photo, which the picker pre-selects only when no head-to-toe photo is left for the slot (the controllers send it for a side cut at the knee, `kneeLengthSidesEnabled`; fronts stay head to toe); `cropped` is true when the host shows and sends the photo as its crop (a group photo cut to the shopper), and the picker then draws a blurred fill behind it in its tile (`BLUR_TILE_FILL`); `distance` is the host's match distance, lower is closer; `score` is the host's ranking of the photo for the Muse, higher is better: for a selfie the v2 score T (0–1, see GALLERY_PICK_SCORE.md), for a front, three-quarter or side the body score T (0–1, see GALLERY_PICK_SCORE.md), 0 when gated; `tier` is `A` or `B` on a selfie (Tier A at 0.70 and over, also Tier B when the eyes are under 90 px apart in the original) and on a front or side (Tier A at 0.60 and over, Tier B from 0.45), left out on a front or side under 0.45, gated, sitting, or whose torso width could not be read (reason `torso unread`; a true profile reads its depth instead, and a 45–70° side standing head to toe takes a neutral torso and Tier B at most, see GALLERY_PICK_IOS_CONTROLLER.md); `usable` (fronts and sides) is false under 0.45, when gated or with the torso unread, and the picker never pre-selects such a photo; `outfit` (fronts and sides) is `{ torso, legs }`, each the CIELAB mean `[L, a, b]` of that part of the clothing, either missing when it could not be read; `wideEyes` is true on a selfie with the eyes held wide or the brows raised; `order` is the host's order for the grid and the pre-selection, higher first: Tier A above every Tier B, and within Tier A the score with recency and, for selfies, the person's own choices (favourite, edited, kept from a burst); `takenAt` is the capture time in ms since 1970; `dupGroup` is shared by photos that repeat one shot. The picker sorts the grid by `order` when every photo carries it, else by `score`. It pre-selects the top photo of each type, one per `dupGroup`: a selfie from Tier A, or with none the best Tier B selfie at `score` 0.60 or more with `eyeSpacingPx` 90 or more, a selfie marked `wideEyes` only when no other is left, a front or side from Tier A (`score` 0.60 or more) and not marked `usable: false`, or with no Tier A left for the slot the best usable Tier B one, and the second front and the second side from a different session (at least an hour from the first by `takenAt`) or from the same session when the `outfit` colours differ by 20 or more; for a side slot a true `side` is taken before a `three-quarter` whenever one is available, with the session rule applied among the true sides (`PRESELECT_TRUE_SIDE_FIRST`); with none the slot stays empty. Once picked, a front or side stays selected, and a tap shows a short notice instead; a repeat of a shot already picked only when every photo of a new shot scores under 0.5 (fronts and sides) or no fresh Tier A selfie is left. Without `order`, `tier` or `takenAt` (an older host) it ranks by `score`, else the closest by `distance`, else the newest. Analytics only, sent with `score`: `scoreParts` is each signal 0–1 (for a selfie the six v2 groups `pose`, `light`, `gaze`, `expression`, `visibility`, `detail`; for a front or side `torso`, `legs`, `arms`, `openness`, `quality`), `scorePenalties` is sent only by a controller with the v2 scores switched off, `scoreFilter` is what set it to 0 (for a front or side `body under 400 px`, `blurred body`, `objects over N% of the body`, `loose garment`, `document`; for a selfie `sunglasses`, `hand over face`, `hand near face`, `face cut by the frame`, `blurred`, `eyes closed`, `one eye closed`, `document`, `head pitched` (past 12°), `head turned`, `head tilted` (roll 30° or more), `mouth open`, `teeth showing`, `looking away`, `looking up`, `looking down`, `camera below`, `camera above`, `too dark` (ISO 2500 and over), and, withdrawn at the end of the scan through `dropped`, `blurred against usual`, `exposure`, `too close`, `no camera data`, `cap or hat`, `scarf or high collar`, `hairline covered`, `jaw covered`, `face covered`), and `scoreInputs` is the raw readings the parts were worked out from (`yaw`, `pitch`, `roll` in degrees, `faceWidth` in pixels, `quality`, `brightness`, `clipped`, `backlight`, `blur`, `smile`, `jawOpen`, `blink`, `browUp`, `squint`, `eyeWide`, `teeth`, `pucker`, `funnel`, `press`, `browDown`, `sunglasses`, `cap`, `handOnFace`, `handNearFace`, `dressy`, `busy`; for a front or side also the body readings: `torsoRatio`, `thighL`/`thighR`, `shinL`/`shinR`, `armWidth`, per region `torsoFit`, `torsoOutline`, `torsoLight`, `torsoSkin` and the same for `legs` and `arms`, `capTorso`, `capLegs`, `capArms` when a garment capped a region, `objTorso`, `objLegs`, `objArms`, `objBody` as the share under objects, `kneeDrop`, `thighTilt`, `kneeAngle`, `torsoTilt`, `sitting`, `armsCrossed`, `handsHidden`, `legsCrossed`, `sharpness`, `bodyPx`; for a selfie also `cameraCm`, `irisPx`, `eyeSpacingPx` in the original's pixels, `focal35` in mm equivalent, `focalAssumed` and `cameraData` as 1 or 0, `mpPitch`, `mpYaw`, `mpRoll` (the MediaPipe face model's head angle in degrees, pitch positive when the camera looks up at the face; the pitch is the one the selfie gate and pose group use), `faceRatio` (nose to brow over nose to chin), `gazeUp`, `gazeDown`, `gazeSide`, `eyeYaw`, `eyePitch` (where the eyes point in the head, in degrees, yaw positive toward the image's right, pitch positive downward; logged only), `iso` and `exposureMs` (the camera's ISO and shutter time from the metadata; logged only), `faceDetail` (fine detail on the face, for the blur gate, which compares selfies taken with the camera within 60 cm), `lidGap` and `skinSideRatio` (eye openness and light evenness on the skin; logged only), `gazeRestYaw`, `gazeRestPitch` (the gaze resting point the selfie was measured from: the shopper's start-of-flow selfie, or the default), and `coverHairline`, `coverJaw`, `coverFace` 0–1 when the segmenter read the photo). For the score sheet: `scoreReasons` lists what held each part under 1 (for a selfie the lowest signal of each group, e.g. `camera 32 cm`; for a front or side the body's reasons and the outfit multiplier, e.g. `busy top ×0.80`); `scoreSignals` (selfies) maps each of the six groups to every signal behind it, `{ why, value, how }` with the value 0–1 and `how` the working behind it (the reading against its curve, e.g. `(37.8 − 25) ÷ (40 − 25) = 0.85`, or the line that capped it), the lowest setting the group and an empty list scoring 1; `orderParts` (Tier A) is `{ recency }` and on a selfie also `{ choices, personal }`, the pieces of `order`. A selfie sent a second time just before `onGalleryScanComplete` carries `rescored: true`: it was scored again from the shopper's own gaze resting point, and its values replace the first ones. The page passes them on in `onImageSelect`, and sends the selected photos' details to Swan's analytics (no photo ids, no images). |
+| `onGalleryPhotoAccess` | `{ level, prompted }` — what the user granted for the photo library, sent once the host has asked and before any scan work: `level` is `"full"`, `"limited"` (Select Photos) or `"denied"`; `prompted` is true when the system prompt was shown this time, false when the answer was already on file. The page records it as the event `photo_access` and shows nothing. Absent from hosts that predate it |
 | `onGalleryScanProgress` | `{ done, total }` — the bar. `total` is the photos in the window plus every iCloud download the host queued so far, `done` the photos checked plus the downloads settled (landed, rejected or given up), so the bar reaches 100% only when the last download is in. Older hosts count the local photos only, and the bar sits at 100% through the iCloud pass. |
-| `onGalleryScanComplete` | `{ assetIds, dropped?, limited?, denied?, error?, skipped?, summary? }` — `dropped` names matches the host withdrew once the whole pass was scored; the page removes those tiles if it ever showed them. A host holds borderline matches back rather than streaming them, so in practice `assetIds` only adds tiles, appended after the streamed ones, and `dropped` names ids the page never saw. Absent from hosts that predate it. `skipped` is `{ inCloud, cloudSelfies, cloudFullLength, cloudDownloaded, cloudLeft, noImage }`, counts of what the scan could not look at (photos only in iCloud, how many of those looked like a selfie or a full-length photo from their thumbnail, how many were downloaded in full after a small copy confirmed one person, how many were left by the cap or still downloading when the wait after the local scan ran out). `summary` is the scan's whole tally as numbers: photos examined, each gate's count (no face, group, other people, an animal beside the shopper, face too small, not full body, no match, sensitive, unusable face, too large), the matcher's name and cut-off, the closest rejected distance and near misses, matches by type, the selfie frames chosen from, and timings. Counts only, no ids. Both are reported to analytics only; nothing is shown to the user. |
+| `onGalleryScanComplete` | `{ assetIds, dropped?, limited?, denied?, error?, access?, skipped?, summary? }` — `access` is the same `{ level, prompted }` as `onGalleryPhotoAccess`, so the scan report carries it; `dropped` names matches the host withdrew once the whole pass was scored; the page removes those tiles if it ever showed them. A host holds borderline matches back rather than streaming them, so in practice `assetIds` only adds tiles, appended after the streamed ones, and `dropped` names ids the page never saw. Absent from hosts that predate it. `skipped` is `{ inCloud, cloudSelfies, cloudFullLength, cloudDownloaded, cloudLeft, noImage }`, counts of what the scan could not look at (photos only in iCloud, how many of those looked like a selfie or a full-length photo from their thumbnail, how many were downloaded in full after a small copy confirmed one person, how many were left by the cap or still downloading when the wait after the local scan ran out). With full access, `cloudLeft` over 0 shows "Search more photos" (`SEARCH_MORE_ENABLED`). `summary` is the scan's whole tally as numbers: photos examined, each gate's count (no face, group, other people, an animal beside the shopper, face too small, not full body, no match, sensitive, unusable face, too large), the matcher's name and cut-off, the closest rejected distance and near misses, matches by type, the selfie frames chosen from, and timings. Counts only, no ids. Both are reported to analytics only; nothing is shown to the user. |
 | `onGalleryPhotoAnalysis` | `{ assetId, type, isFullBody, captured?, error?, scoreFilter? }` — a captured photo the host's gates refuse comes back with `error: "unusable"` and `scoreFilter` naming the gate (e.g. `looking down`, `loose garment`); the page shows it in a notice and does not select the photo |
-| `onGalleryFullImage` | `{ id, dataURI, original, hasVideo? }` or `{ id, error }` |
+| `onGalleryFullImage` | `{ id, dataURI, original, hasVideo?, cropped? }` or `{ id, error }` — `cropped: true` says the host cut the shopper out of the photo and sent that (the iOS host also serves the photo's tile and full view as that crop, so the page shows it without any change; `SHOW_UPLOAD_CROP`, off, is the page-side reload for a host that crops only at upload) |
 | `onGalleryThumbnails` | `{ thumbs: [{ id, dataURI }] }` |
+| `onGalleryPickMore` | `{ state: "opened" \| "blocked", reason? }` — sent on every `GALLERY_PICK_MORE`: `opened` as the system picker is presented, `blocked` (`reason` `"already_presenting"`) when the host refused because another sheet or alert was still up. The page records the events `pick_more_opened` and `pick_more_blocked` and shows nothing. The counts ride on the scan summary as `pickMoreOpened` and `pickMoreBlocked` |
 | `onGalleryPickedMore` | `{ added }` — only when the user actually shared more |
 | `onGalleryScanReportStored` | `{ id, photos }` — after Swan's scan ingest stored the scan report (builds whose `SwanEnvironment` posts one); the page records it as the PostHog event `<shopDomain>/gallery/scan_report_stored` and nothing else |
 
@@ -684,7 +713,11 @@ rather than at the end, so the user starts choosing while the scan is still
 running. The picker shows from the moment the scan starts, with skeleton tiles until the first visible photo arrives. Report progress with `onGalleryScanProgress` so the screen can show it,
 and count iCloud downloads into it: queue one, add one to `total`; settle one,
 add one to `done`. Otherwise the bar reaches 100% while downloads still run and
-the picker stays locked with nothing to show for it.
+the picker stays locked with nothing to show for it. Once `done` reaches `total`
+and scan complete has not arrived, the picker swaps the count for "Checking the
+photos found…" and a sweeping bar, as the host is still running its end-of-scan
+checks (`SCAN_FINISHING_LINE`). The options row shows from the start of the scan,
+with empty bars, rather than with the first match.
 
 **Under limited access, ignore the date window entirely.** PhotoKit only returns
 the subset the user hand-picked, so the set is already bounded by their own
@@ -718,6 +751,13 @@ and detail out of an original and gets neither from a re-encode. The loss is the
 file container, its EXIF and any depth auxiliary data already gone, so asking it
 for original dimensions does not help. **There is no rendered fallback**: a photo
 goes as its original or not at all.
+
+> **One exception, in the iOS reference host since 1.3.30** (`uploadCropEnabled`): a
+> front or side with other people in it, scored from the shopper's crop, goes up as
+> that crop, as a JPEG that keeps the file's camera metadata but not its depth
+> data, with `original: false`. The host decides the crop box during the scan and serves
+> the tile and the full view already cropped, so the page shows the same picture it
+> uploads without any change of its own. See GALLERY_PICK_IOS_CONTROLLER.md.
 
 `PHAssetResource` is the only route to the bytes:
 
@@ -831,15 +871,18 @@ The same two flags BodyScan and FaceScan take, so a host that knows one knows al
 three. `previewPhase` reaches the screens those two cannot, and wins if both are
 given:
 
-`intro` · `gender` · `height` · `libraryBlocked` · `cameraBlocked` · `results` ·
-`building` · `failed` · `preview`
+`intro` · `gender` · `height` · `libraryIntro` · `libraryBlocked` · `cameraBlocked` ·
+`results` · `pickerSelfie` · `pickerFront` · `pickerSide` · `guideSelfie` ·
+`guideFront` · `guideSide` · `building` · `failed` · `preview`
 
 This is a shorter list than the flow's own screens, on purpose — **nothing in it
 opens a camera, reaches your app, or needs data of its own.** `selfie`, `capture`
 and `topup` are left out because they start a live stream, and `topup` renders
 nothing anyway since nothing tells it which shot to ask for; `searching` is a
 progress bar with no progress behind it; and `complete` draws the same picker as
-`results`.
+`results`. The three `picker*` names draw one of the per-type screens with
+skeleton tiles, and the three `guide*` names its guide (`results` draws the
+selfie screen).
 
 While any of them is set:
 
@@ -985,9 +1028,9 @@ The groups, in the order the user meets them:
 | `heightPage` | The ruler |
 | `selfiePage` | The reference selfie |
 | `searchingPage` | Shown while your app scans |
-| `pickerPage` | The photo grid |
-| `capturePage` | The five-shot camera fallback |
-| `topUpPage` | The "Take it now" camera, several shots per visit |
+| `pickerPage` | The photo grid, and the three per-type screens |
+| `photoTypeGuidePage` | A photo type the search did not find: the examples and the camera button. `typeGuidePage`, its name before 1.3.42, is still read as this group |
+| `topUpCameraPage` | The "Take it now" camera, several shots per visit. `topUpPage`, its name before 1.3.42, is still read as this group |
 | `buildingPage` | Shown while the Muse builds |
 | `previewPage` | The finished carousel |
 | `failedPage` | Upload interrupted, and build failed |
@@ -1001,6 +1044,19 @@ exactly this case, which on device reaches you through `WEB_LOG`.
 
 Structural labels (the coverage chips, height units), live counters and anything
 the backend writes are not overridable.
+
+The groups and names below are **accepted but not shown** in the current build, so
+setting them changes nothing on screen. They stay in the component for the switches
+that bring their screens back.
+
+| Accepted, not shown | Why |
+|---|---|
+| `landingPage` | The landing screen is off (`SHOW_LANDING`); the flow opens on the intro |
+| `capturePage` | The five-shot camera fallback is off (`PICKER_PER_TYPE`); a type with no match shows its guide |
+| `pickerPage.headingTitle`, `subHeadingTitle`, `buttonText`, `takePhotoButtonText` | The one-grid picker; the per-type screens use the `*Step*` names, `nextButtonText`, `continueButtonText` and the plus menu |
+| `pickerPage.scanning*` | The ring carries the scan (`RING_SCAN_PROGRESS`); the old scan heading and footer lines are not rendered |
+| `pickerPage.picks*`, `picked*`, `lockedPickNotice` | The "Picked for you" row (`PICKS_ROW_ENABLED`) and locked picks (`LOCK_PRESELECTED_BODY`) are off |
+| `searchingPage.progressPostText` | Empty by default; shows after the count if set |
 
 ---
 
@@ -1094,14 +1150,30 @@ bundled CoreML face-identity model is the fix, and is not yet included.
 
 **iCloud-only photos.** The scan does not download the library. For a photo whose
 full version is only in iCloud, the phone keeps a 120px thumbnail; when that
-thumbnail shows one face filling the frame, or one person standing tall in the
-frame, the photo is a candidate. A 30KB copy is fetched first to confirm one
+thumbnail shows one face filling the frame, or one person at least 0.4 of the
+frame tall, the photo is a candidate. A refused thumbnail is noted in the scan
+report with what the test saw (nobody, several people, a person under the line). A 30KB copy is fetched first to confirm one
 person; then the photo itself, 1536px for a selfie or 2560px for a standing
 shot, and it is scanned like any other photo. Downloads run during the local
-pass, six at a time, up to 200 per scan on Wi-Fi or 100 on mobile data, Low
-Data Mode included; the scan waits 30s after the local pass for the rest, and up
-to 90s while a photo the small copy confirmed is still coming down. Every other
-iCloud-only photo is skipped. All of it is counted and logged.
+pass, six at a time on Wi-Fi and three on mobile data, up to 200 per scan on
+either, Low Data Mode included. The cap goes to the best thumbnails first: a
+selfie or a person at least 0.6 of the frame tall starts at once, a shorter
+person waits for the local pass to end and starts tallest first in the room
+left (`cloudStrongFirst`). After three small copies in a row time out or fail,
+no more start, the queued ones are dropped and the scan ends without waiting
+(`cloudSlowLinkEnabled`). Otherwise the scan waits 30s after the local pass
+for the rest, and up to 90s while a photo the small copy confirmed is still
+coming down. That 90s is a hard stop: past it nothing more is fetched, not even
+the bigger copy a small face would otherwise get (`cloudHardStop`). The small
+copy also says front, side or unsure from the shoulders and face angle, and full
+copies are fetched by need: sides first while sides are short, clear fronts
+last or not at all once ten are in (`cloudTypeFromPreview`). A match from the
+last scan for the email is sent again without a download when the store's face
+vectors still match the selfie (`cloudReplayMatches`), so a further pass
+("Search more photos") spends its time on the photos left. Every other iCloud-only photo is skipped. A
+photo the cap or the link left is tried again next scan; one a download judged
+is decided from the scan store without another download. All of it is counted
+and logged.
 
 **Limited photo access.** If the user shares only selected photos, only those are
 scanned. A small result count is expected, not a fault.
@@ -1140,6 +1212,289 @@ Every release has its own address, for example
 - **The page reports its version** in the `WEB_READY` message (`version`), and the
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
+
+### 1.3.21 — 9 December 2026 — production
+
+The production release after 1.3.20: every dev CDN release from 1.3.21
+(1 December) to 1.3.42 below, in one build. The dev CDN's numbers run on
+their own; this 1.3.21 and the one of 1 December are different builds.
+
+**Controller:** update required. Take the whole of `native-samples/`; link
+`PhotosUI`. See 1.3.32, 1.3.33 and 1.3.38 below for why.
+
+**Flow:** the per-type picker, guide screens, bottom bar, one progress ring,
+"Search more photos", the reworded screens and slides, and the text and image
+configuration, as the entries below describe.
+
+### 1.3.42 — 9 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- Two text groups renamed, the old names still read: the "Take it now"
+  camera's is `topUpCameraPage` (was `topUpPage`), the guide's is
+  `photoTypeGuidePage` (was `typeGuidePage`), as is the root image block
+  `config.photoTypeGuidePage`. The camera's opening heading and button can be
+  set per type (`selfieHeadingTitle`, `frontButtonText`, …); unset, the shared
+  ones show. `countingButtonText` moved into it from `capturePage`.
+- The text doc lists which groups and names are accepted but not shown in the
+  current build.
+
+### 1.3.41 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The selfie, front and side screens are reworded around the picks already
+  made: "The clearest selfie is chosen." / "Swap it if another shows your face
+  better."; "Your best full body photos." / "Swap any for one in fitted
+  clothes that shows your whole body."; "Check these are you." / "Swap any
+  for one that shows your whole body from the side."
+  (`pickerPage.selfieStepHeadingTitle` and friends).
+
+### 1.3.40 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The five intro slides are reworded (`libraryIntroPage.slide1Text` …
+  `slide5Text`; Android says "phone" for "iPhone").
+
+### 1.3.39 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The bar's plus opens a card above the bar with one row per way to add a
+  photo, each a direct action: "Choose from camera roll" (Search more or Load
+  more, when there is something to fetch) and "Take it now" (while the type is
+  short). The plus reads as an X while the card is open and closes it; so does
+  a tap outside. In 1.3.38 the rows and the X did not act.
+- Bar sizes match the design: pill and Next share the width, 48 px tall, a
+  30 px ring in the pill, a 48 px plus.
+
+### 1.3.38 — 8 December 2026
+
+**Controller:** update required for "Search more photos" to be worth a tap.
+Without it a further pass downloads the matches it already has again. The new
+controller replays the last scan's matches for the email without a download
+when the store's face vectors still match the selfie (`cloudReplayMatches`),
+reads front, side or unsure on the 320 px small copy and fetches full copies by
+need, sides first while sides are short and clear fronts last or not at all
+once ten are in (`cloudTypeFromPreview`, `cloudFrontEnough`, `cloudSideEnough`,
+`cloudFrontSkipWhenEnough`).
+
+**Flow**
+
+- "Search more photos" on a type's guide screen, with full access, after a
+  scan that left iCloud photos unreached. A further pass with the same selfie;
+  the button hides once nothing is left (`SEARCH_MORE_ENABLED`).
+- The per-type screens get a bottom bar: a grey pill with a small ring and
+  the percent (the scan, then the step progress), a plus that opens a bottom
+  sheet with "Take a photo" (while the type is short) and "Add photos" (Search
+  more or Load more, when there is something to fetch), and Next or Continue. The ring leaves the heading there
+  (`BOTTOM_BAR_V2`).
+
+### 1.3.37 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The swipe slider no longer gives past its first or last slide.
+
+### 1.3.36 — 8 December 2026
+
+**Controller:** update recommended. The iCloud pass now ends at its 90 second
+limit whatever is still queued or downloading; past it no bigger copy is fetched
+for a small face (`cloudHardStop`). One scan on mobile data had run ten minutes
+on those fetches.
+
+**Flow**
+
+- The progress ring shows no number inside (`RING_SHOW_PERCENT` off).
+
+### 1.3.35 — 8 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- The scan fills the ring to 95%; the last 5% is the host's end-of-scan checks,
+  done at scan complete (`RING_SCAN_CAP`).
+
+### 1.3.34 — 8 December 2026
+
+**Controller:** update recommended for libraries mostly in iCloud. The per-scan
+download cap is now spent on the best thumbnails first, not the newest
+(`cloudStrongFirst`): selfies and a lone person at least 0.6 of the frame tall
+start at once, shorter lone people wait for the local pass to end and go tallest
+first in the room left. The mobile data cap is 200, as on Wi-Fi. After three
+small-copy downloads in a row time out or fail, no more start, the queued ones
+are dropped and the scan ends at once, so the user goes on with what was found
+(`cloudSlowLinkEnabled`). Nothing about the link is remembered
+between scans; photos the cap or the link left are tried again next time, and
+photos a download judged are decided from the scan store without one.
+
+**Flow**
+
+- The ring right of the heading is the one place for progress: the scan while
+  it runs, then the per-type screens. The footer's bar and lines are not shown
+  while the scan runs (`RING_SCAN_PROGRESS`).
+- The build screen shows the ring too: 0 to 95% over 2 minutes on a clock, then
+  100% when the Muse arrives (`BUILD_RING`).
+
+### 1.3.33 — 7 December 2026
+
+**Controller:** update required for group photos. The edge crop of 1.3.32 cut
+into the shopper when a friend stood against them, and went up as a strip near
+1:5 tall, which the build service refused. The cut now never comes inside the box
+around the shopper's face and joints plus the tight box's side margin, the crop
+keeps the tight box's rows instead of the full height
+(`uploadCropEdgeFullHeight` off), and every box that is shown or sent is checked
+to hold the face and every read joint, else the tight box or the whole photo goes
+(trace `uploadCropRefused`).
+
+**Flow**
+
+- Fronts and sides the controller marks unusable (sitting, lying down, gated,
+  torso unread) are no longer shown on the per-type screens
+  (`HIDE_UNUSABLE_TILES`).
+- The camera for a second selfie, a front or a side no longer shows a zoomed
+  preview on iPhone: a wide first frame makes the page reopen the camera once
+  with the sides swapped, and a selfie asked for from a per-type screen or a
+  guide opens square like the matching selfie. Switches
+  `CAMERA_PORTRAIT_RETRY_ON_FRAME`, `TOPUP_SELFIE_SQUARE`.
+
+### 1.3.32 — 7 December 2026
+
+**Controller:** update recommended. The host now tells the page what the user
+granted for the photo library (full, limited or denied, and whether the prompt
+was shown this time), before any scan work; the page records it as the
+`photo_access` event and the scan report carries it as `access`.
+A true profile with a hand behind the back, or an arm held out, is no
+longer filtered as a loose garment: the arm is left out of the torso's depth read.
+"Load more photos" under limited access ended the app: the picker call lives in
+the `PhotosUI` framework, which the project did not link, so the call reached a
+method that did not exist at run time. The project now links `PhotosUI`. The host
+also refuses to present the picker while another sheet or alert is up and
+reports that instead, and the app suppresses iOS's own "Select More Photos"
+alert (`PHPhotoLibraryPreventAutomaticLimitedAccessAlert`). Events
+`pick_more_opened`, `pick_more_blocked`; scan summary `pickMoreOpened`,
+`pickMoreBlocked`.
+A shopper at the edge of a group photo is shown and sent as the photo cut at the
+side the others stand, full height with the view kept, instead of the tight box;
+in the middle of a group the tight box stays (`uploadCropEdge`). iCloud-only
+photos are downloaded when the person on the thumbnail is 0.4 of the frame tall,
+not 0.6, which doubles the full-length photos that pass; the scan report says why
+a thumbnail was refused, and the earlier skips are judged again on the next scan.
+The match carries `cropped: true` for a photo shown and sent as its crop.
+
+**Flow**
+
+- Photos fill their tiles edge to edge; a cropped group photo is shown whole over
+  a blurred copy of itself (`BLUR_TILE_FILL`). Display only.
+- The selfie screen waits for the scan: its tiles and Next are held until the
+  scan ends, so the front and side screens are never seen mid-scan, and Continue
+  no longer stops a running scan. The pre-selected front and side picks can be
+  unticked and swapped like the selfie. A "Load more photos" pass locks the
+  screen like the first scan, with the progress bar and count. Switches
+  `SELFIE_STEP_WAITS_FOR_SCAN`, `CONTINUE_STOPS_SCAN` (off),
+  `LOCK_PRESELECTED_BODY` (off) and `LOAD_MORE_LOCKS_PICKER`.
+
+### 1.3.30 — 4 December 2026
+
+**Controller:** update recommended. A library photo with other people in it
+that the scan scored from the shopper's crop is shown as that crop on every
+screen and uploaded as it, so the build sees the shopper alone; every other
+photo is shown and sent whole, as before. Older controllers keep working with
+this page.
+
+**Flow**
+
+- The per-type picker tiles match the design: 4:5 with small rounded corners,
+  four to a screen, each photo shown whole and fading in as it loads; a ticked
+  tile is outlined and carries a smaller tick. The front and side guide buttons
+  read *Next* like the selfie guide. The "how the search works" loop before
+  photo access runs faster. The page accepts `cropped: true` on
+  `onGalleryFullImage`.
+
+### 1.3.29 — 3 December 2026
+
+**Controller:** update recommended. The library scan gives the same second look to a
+photo it found no face in, so a true profile in the library is no longer skipped
+as "no face", and a side turned 45–70° whose torso the near arm covers is
+usable (Tier B) instead of getting no tier. A side the selfie cannot place is
+held against the shopper's other matched photos too, so a side turned well
+away from the camera matches when a front or three-quarter of the same person
+is in the scan.
+
+**Flow**
+
+- The picker is now three screens, one per photo type: selfies (1 of 3), fronts
+  (2 of 3), sides (3 of 3), each showing only its type while the scan fills it,
+  with the progress bar in the footer. Next on the selfie screen enables at one
+  tick; the body screens need two; Continue on the side screen starts the
+  build, stopping a scan still running. A type the scan never found shows a
+  guide (good and bad example, one line) whose button opens the camera for that
+  type, in place of the five-shot camera fallback. Each screen has one button
+  that switches between Next (or Continue) and *Take it now — <type>*. The
+  grid is two columns of rounded tiles; a ticked tile shows a tick only.
+  Switch `PICKER_PER_TYPE`;
+  text keys `pickerPage.stepLabel`, `nextButtonText`, `continueButtonText`,
+  `selfieStep*`, `frontStep*`, `sideStep*` and the new `typeGuidePage`; events
+  `picker_step_shown`, `picker_step_next`, `picker_step_back`,
+  `type_guide_shown`, `type_guide_camera_opened`, `scan_stopped_by_continue`;
+  `previewPhase` values `pickerSelfie`, `pickerFront`, `pickerSide`,
+  `guideSelfie`, `guideFront`, `guideSide`.
+
+### 1.3.26 — 2 December 2026
+
+**Controller:** update recommended. A side photo whose
+face reads just over the match line is kept when a sure match from the same
+two minutes, in the same clothes, is in the scan (session rescue), and a
+profile in fitted trousers is no longer dropped as a loose garment (the legs
+check is skipped side-on). A side taken with the flow's camera is accepted as
+the shopper up to a face distance of 0.80, since the selfie is minutes old and
+from the same hands, and a camera shot with no face found gets a second look at
+the head before it is refused. Older controllers keep working with this page.
+
+**Flow**
+
+- A camera shot the host or the page refuses no longer counts toward the
+  twelve-shot limit, and the host drops its bytes at once; only accepted shots
+  are stored and counted. Switch `TOPUP_COUNT_ACCEPTED_ONLY` (page) and
+  `captureKeepsAcceptedOnly` (controller).
+
+### 1.3.21 — 1 December 2026
+
+**Controller:** update recommended. Two new reads on the full-length photos:
+a true 90° profile scores its torso from the body's depth instead of reading
+nothing, so it can be Tier A and picked; and a side photo cut at the knee
+passes as a knee-length side, sent with `kneeUp: true`. Fronts still need the
+ankle. Older controllers keep working with this page.
+
+**Flow**
+
+- A side slot takes a true side before a three-quarter whenever one is
+  available; the different-session rule applies among the true sides. Switch
+  `PRESELECT_TRUE_SIDE_FIRST`.
+- A knee-length side is picked only when no head-to-toe side is left for the
+  slot, and ranks after every head-to-toe photo.
+
+### 1.3.20 — 25 November 2026
+
+**Controller:** update optional. The scan report's User-Agent token names the
+platform and build (`photoApp/ios/<build>`), for the telemetry page's filters.
+
+**Flow**
+
+- The top-up camera on Android no longer looks zoomed: a landscape stream is
+  asked for again with the sides swapped. Switch `CAMERA_PORTRAIT_RETRY`.
 
 ### 1.3.18 — 5 November 2026
 

@@ -14,9 +14,9 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `ViewController.swift` | Settings, hosts the web page, answers its messages; `handleCallback` receives the flow's callbacks. |
 | `GallerySettings.swift` | The scan's tuning values (gates, curves, limits) and the small rules that read them. |
 | `GalleryScan.swift`, `LibraryScan.swift` | The library scan: the reference selfie, photo access, each photo, the iCloud pass, the end-of-scan checks, the results. |
-| `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. |
+| `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. A photo with no face on the render gets a second look at the head, cut from the largest copy on the phone (`scanFaceRetryEnabled`). |
 | `MuseScore.swift` | Scores a matched photo for the Muse (the selfie score and its gates). |
-| `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`). |
+| `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`); a side passes under `sessionRescueMaxDistance` (`captureSideRescueEnabled`), and a shot with no face gets a second look at the head (`captureFaceRetryEnabled`). |
 | `Helpers.swift` | Small shared helpers. |
 | `SwanEnvironment.swift` | The values that differ between a sandbox and a production build: page URL, session URL, key, scan report. |
 | `ScanReport.swift` | Posts a JSON report of each scan to Swan's scan ingest; `SwanEnvironment` turns it off. |
@@ -32,6 +32,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `FaceModels/efficientdet_lite0.tflite` | The object model, 4.6 MB. Must be a member of the app target. |
 | `PrivacyInfo.xcprivacy` | Apple's privacy manifest, listing the system APIs the code calls and why. |
 | `Podfile` entry `pod 'MediaPipeTasksVision', '0.10.21'` | The framework that runs the expression, face cover and object models. |
+| Link `PhotosUI.framework` | The limited-access picker. Must be linked by the app target (Link Binary With Libraries, or `-framework PhotosUI`): the import alone does not link it, and without it the picker call ends the app. |
 
 ## What is used, and its licence
 
@@ -63,27 +64,54 @@ Every step of finding and filtering photos is on the device:
    photo itself at the scan's own size (1536 px, about 0.5 MB), or a larger
    copy when the face would otherwise be too small to compare. These are Apple
    Photos downloads of the user's own photos, on Wi-Fi or mobile data, Low
-   Data Mode included, up to 200 on Wi-Fi and 100 on mobile data per scan, six
+   Data Mode included, up to 200 per scan on either, six
    at a time on Wi-Fi and three on mobile data, each given 20 seconds on Wi-Fi
-   and 30 on mobile data. The scan waits 30 seconds after
+   and 30 on mobile data. The cap goes to the best thumbnails first: a selfie
+   or a lone person at least 0.6 of the frame tall starts at once, a shorter
+   one waits for the local pass to end and starts tallest first in the room
+   left (`cloudStrongFirst`, `cloudStrongLine`). After three small copies in a
+   row time out or fail, no more start, the queued ones are dropped and the
+   scan ends at once (`cloudSlowLinkEnabled`, `cloudSlowLinkTimeouts`).
+   Otherwise the scan waits 30 seconds after
    the local pass for
    downloads still in progress, and up to 90 seconds while a photo the small
    copy confirmed is still coming down (a library that is all in iCloud has
-   nothing to match until then). Both are constants in the controller.
+   nothing to match until then). Past that limit nothing more is fetched, not
+   even the bigger copy a small face would otherwise get (`cloudHardStop`).
+   The small copy's shoulders and face angle say front, side or unsure, and
+   full copies are fetched from a pool by need: sides first while fewer than
+   `cloudSideEnough` are in, clear fronts last once `cloudFrontEnough` are in
+   and, with `cloudFrontSkipWhenEnough`, not at all (`cloudTypeFromPreview`).
+   A match from the last scan for the email is replayed without a download
+   when the scan store's face vectors still match the selfie
+   (`cloudReplayMatches`, `ReplayStore`), so a further pass reaches new photos.
+   All are constants in the controller.
    Downloads still queued when that wait ends are cancelled; nothing is
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or
    an animal beside the shopper (`animalBesideDrops`),
-   faces too small, and photos that are not head to toe are dropped here (a
-   head-to-knee photo counts as not head to toe: the knee rule is off, behind
-   `kneeLengthEnabled`). Each remaining photo is sorted by shape: a selfie is
+   faces too small, and photos that are not head to toe are dropped here. One
+   exception: a side cut at the knee (head, both knees, no ankle, shoulders
+   turned) passes as a knee-length side and is sent with `kneeUp: true`, which
+   the page picks only when no head-to-toe side is left (`kneeLengthSidesEnabled`);
+   fronts and three-quarters must be head to toe. Each remaining photo is sorted by shape: a selfie is
    a face with no knee or ankle in frame and eye spacing of 60 px or more in
    the original (from the Vision eye landmarks); a full-length photo is
    front, three-quarter (turned 30° to 45°, by the shoulders) or side (45°
    and over).
 3. Each remaining face is compared with the selfie by the SFace model. A
    distance under 0.60 is a match. Borderline matches are decided at the end
-   of the scan.
+   of the scan. A side between 0.60 and 0.75 is scored all the same and kept
+   aside: it joins the matches at the end when a match at 0.50 or under was
+   taken within two minutes of it in the same clothes (torso colour; a selfie
+   anchor has no torso read, so identity and time alone decide), since a 90°
+   profile often reads just over the cut (`sessionRescueEnabled`). It is sent
+   with the held-back matches, with its real distance, and the scan report
+   marks it `rescuedBy` the match. A side kept aside that finds no such
+   anchor is held against the nearest face among the scan's own matches
+   under the cut instead, and joins them under 0.55 to one of them
+   (`matchedFaceRescueEnabled`, `matchedFaceRescueDistance`); the report
+   says "matched-face rescue".
 4. Matches are scored for the Muse with Apple Vision (face quality, pose,
    head angle, light, sharpness, hats, sunglasses, hands, clothing) and the
    MediaPipe expression model (smile, blink, brows, eyes, iris size, the
@@ -121,7 +149,15 @@ Every step of finding and filtering photos is on the device:
    0 to 1: Tier A at 0.60, usable down to 0.45. A body under 400 px tall,
    blurred, a quarter or more under objects, or in a loose outfit is not
    usable; one whose torso width could not be read keeps its T but gets no
-   tier, so it is never pre-selected (`torsoUnreadNoTier`). The face
+   tier, so it is never pre-selected (`torsoUnreadNoTier`). A true profile,
+   with the shoulders on one spot, reads its torso from the body's depth
+   instead, the arm included, against a fitted body's depth
+   (`profileTorsoReadEnabled`, `profileTorsoDepth`), so a 90° side can be
+   scored and picked; a side turned 45–70°, where the near arm covers the
+   torso, takes a neutral torso and Tier B at most when it stands head to toe
+   with its legs read (`sideTorsoNeutralEnabled`, `sideTorsoNeutral`); the arms take the torso's fit there, and the
+   loose-garment legs check is skipped, since the legs stack side-on
+   (`looseGarmentSkipsProfiles`). The face
    filters do not apply to these photos. The mean colour of the top and the
    trousers is sent with each, so the page can tell two outfits apart. Each
    match also gets an order for the grid: Tier A above
@@ -146,8 +182,9 @@ involved in them.
 
 Between scans the controller keeps one record per photo it has judged, in the
 app's private Application Support folder: either a verdict that does not
-depend on the selfie (no face, a group, face too small, not head to toe, only
-in iCloud and not worth a download, and so on) or, for a photo that could
+depend on the selfie (no face, with or without the second look at the head, a
+group, face too small, not head to toe, only in iCloud and not worth a download,
+and so on) or, for a photo that could
 match somebody, the face vectors of its faces (128 numbers per face, up to
 three faces). The next scan for the same account counts the known photos
 without loading them and compares the new selfie with the stored vectors;
@@ -165,13 +202,21 @@ the scan is then exactly what it was.
 Only when the user taps Build, and only to Swan's servers:
 
 - The photos the user has selected, as the original files, plus the paired
-  video of a Live Photo.
+  video of a Live Photo. A front or side in which the shopper is small in the
+  with other people in it, scored from the shopper's crop, goes as that crop
+  instead (`uploadCropEnabled`, `uploadCropGroupOnly`): the box the scan decided
+  at match time, cut from the full-size file, as a JPEG with the file's camera
+  metadata, without its depth data. With the others all on one side of the
+  shopper, the box is the photo cut at that side only, full height with the view
+  kept (`uploadCropEdge`); otherwise the tight box around the shopper. The grid tile and the full view show the same
+  crop (`uploadCropShown`), so what the user picked is what goes up.
 - The selfie taken in the flow.
 - The user's email and the brand token, to register the uploads.
 - With each photo, its role (selfie, front, side, full length), which the
   phone worked out.
 
-Analytics events carry counts, timings and the scan summary (how many photos
+Analytics events carry counts, timings, the photo-library permission the user
+granted (full, limited or denied) and the scan summary (how many photos
 fell to each rule). They never carry images, face data, scores per photo or
 photo identifiers.
 

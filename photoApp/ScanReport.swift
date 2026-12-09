@@ -56,7 +56,7 @@ final class ScanReport {
             // Photos filename. Look a missing photo up here by `file`.
             "trail": trail,
         ]
-        for key in ["error", "denied", "limited", "skipped", "summary"] { report[key] = payload[key] }
+        for key in ["error", "denied", "limited", "access", "skipped", "summary"] { report[key] = payload[key] }
         if let account { report["account"] = account }
         matches = [:]
         droppedWhy = [:]

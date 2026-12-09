@@ -104,6 +104,15 @@ final class ViewController: UIViewController {
     let scanReport = ScanReport()
     var webReadyWatchdog: DispatchWorkItem?
     var isLimitedAccess = false
+    /// How often the page asked for the limited-library picker this run, and how often the ask was
+    /// refused because something was already presented. Both go into the scan summary and the report.
+    var pickMoreOpened = 0
+    var pickMoreBlocked = 0
+    /// What the user granted for the photo library, as the page and the scan report see it: "full",
+    /// "limited" or "denied"; and whether the system prompt was shown this time. Set when the scan asks.
+    var photoAccess = "full"
+    var photoAccessPrompted = false
+    var photoAccessPayload: [String: Any] { ["level": photoAccess, "prompted": photoAccessPrompted] }
     /// The selfie's face vector, which every library face is compared with.
     var referenceEmbedding: [Float]?
 
@@ -126,6 +135,10 @@ final class ViewController: UIViewController {
     var lastLoadFromCloud = false
     /// Larger copies downloaded from iCloud for a small face, this scan.
     var cloudLargerDownloads = 0
+    /// Bigger copies the iCloud pass did not fetch because its limit had passed — see `cloudHardStop`.
+    var cloudLargerSkipped = 0
+    /// Set by the scan for the iCloud pass: past this moment no bigger copy is fetched.
+    var cloudLargerDeadline: Date?
 
     /// Why the last `loadPhoto` came back empty, for the scan log.
     var lastLoadNote = ""
@@ -174,6 +187,21 @@ final class ViewController: UIViewController {
     var lastBodyRetry: Bool?
     /// The body pose the last `bodyCheck` kept, for `BodyScore`.
     var lastBodyObservation: VNHumanBodyPoseObservation?
+    /// The scan's second look at the head on a photo with no face — see `scanFaceRetryEnabled`:
+    /// "tried" when it ran, "found" when it found a face. Nil when it did not run.
+    var lastScanFaceRetry: String?
+    /// Every person box the last `bodyCheck` found, and the one under the kept body's head: Vision's
+    /// normalised boxes, origin bottom-left, on the upright photo. For the crop — see `uploadCropEnabled`.
+    var lastPeopleBoxes: [CGRect] = []
+    var lastShopperBox: CGRect?
+    /// Where the last scored photo is shown and sent from, as a fraction of the upright photo, origin
+    /// top-left. Nil: shown and sent whole — see `uploadCropEnabled`.
+    var lastCropBox: CGRect?
+    /// Set while a group photo's crop is being scored: the original's pixels per render pixel, which the crop
+    /// keeps — see `groupCropEnabled`. Nil otherwise.
+    var groupCropScale: CGFloat?
+    /// True when the last photo was scored from its crop — see `groupCropEnabled`.
+    var lastGroupCropped = false
     /// Distance between the pupils of the widest face in the last photo, in the
     /// scan's pixels. Nil without face landmarks.
     var lastEyeSpacing: CGFloat?
@@ -205,7 +233,10 @@ final class ViewController: UIViewController {
 
     /// Most downloads per scan, newest first: on Wi-Fi, and on mobile data.
     static let cloudDownloadCapWifi = 200
-    static let cloudDownloadCapMobile = 100
+    /// Mobile data used to get 100. A 2.5k-photo library's strong candidates alone ran to
+    /// about 215, so the cap decided which photos were seen; small copies go first and are
+    /// cheap, and `cloudSlowLinkEnabled` bounds a bad link.
+    static let cloudDownloadCapMobile = 200
     /// Download slots kept for full-length photos, so selfies cannot use them all.
     static let cloudFullLengthReserve = 20
     /// Downloads start during the local pass. Afterwards the scan waits at most this
@@ -232,7 +263,34 @@ final class ViewController: UIViewController {
     /// margin fetches the bigger copy straight away.
     static let cloudFaceEstimateMargin: CGFloat = 1.25
     /// A lone person at least this share of the thumbnail's height is a full-length candidate.
-    static let cloudPersonHeight: CGFloat = 0.6
+    static let cloudPersonHeight: CGFloat = 0.4
+    /// A lone person under `cloudStrongLine` (and at or over `cloudPersonHeight`) waits
+    /// until the local pass ends, then starts tallest first in the room the cap has left.
+    /// So a big library spends the cap on its best thumbnails, not its newest.
+    static let cloudStrongFirst = true
+    static let cloudStrongLine: CGFloat = 0.6
+    /// After this many small-copy downloads in a row time out or fail, no more start and
+    /// the wait after the local pass does not stretch: a slow link is a bounded loss.
+    static let cloudSlowLinkEnabled = true
+    static let cloudSlowLinkTimeouts = 3
+    /// The iCloud pass ends at `cloudTailMax` whatever is still queued or downloading, and
+    /// past that moment a photo whose face is too small is not fetched bigger either: that
+    /// fetch, up to the per-photo limit each, is what once stretched a pass to ten minutes.
+    static let cloudHardStop = true
+    /// A match from the last scan for this email is sent again without a download when the
+    /// store's face vectors for it still match the current selfie — see `ReplayStore`.
+    static let cloudReplayMatches = true
+    /// The small copy's shoulders and face angle say front, side or unsure before the full
+    /// download, and full downloads go to what the user still lacks: sides first while sides
+    /// are under `cloudSideEnough`, fronts stepped back once `cloudFrontEnough` are in, and
+    /// with `cloudFrontSkipWhenEnough` a clear front is then not fetched at all (left for a
+    /// later pass). Unsure ones are always fetched.
+    static let cloudTypeFromPreview = true
+    static let cloudFrontEnough = 10
+    static let cloudSideEnough = 4
+    static let cloudFrontSkipWhenEnough = true
+    /// A face turned under this (radians, about 20°) with wide shoulders is a clear front.
+    static let cloudPreviewFrontYaw = 0.35
 
     /// True when online. Mobile data and Low Data Mode are allowed; the caps limit the cost.
     static var cloudDownloadsAllowed: Bool {
@@ -571,7 +629,16 @@ extension ViewController: WKScriptMessageHandler {
             }
 
         case "GALLERY_PICK_MORE":
-            // Reopens iOS's limited-library picker so the user can share more photos.
+            // Reopens iOS's limited-library picker so the user can share more photos. One presentation at a
+            // time: with iOS's own limited-access alert or an earlier picker still up, a second present
+            // would throw and end the app, so the ask is refused and reported instead.
+            if presentedViewController != nil {
+                pickMoreBlocked += 1
+                sendToWeb(["type": "onGalleryPickMore", "payload": ["state": "blocked", "reason": "already_presenting"]])
+                break
+            }
+            pickMoreOpened += 1
+            sendToWeb(["type": "onGalleryPickMore", "payload": ["state": "opened"]])
             PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: self) { [weak self] added in
                 guard let self = self, !added.isEmpty else { return }
                 // The page still holds the selfie, so telling it to scan again is enough.

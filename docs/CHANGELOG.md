@@ -20,7 +20,599 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.21] — 2026-12-09 — production
+
+The production release after 1.3.20. It carries every dev CDN release from
+1.3.21 (1 December) to 1.3.42 below; the dev CDN's numbers run on their own, so
+the 1.3.21 of 1 December and this one are different builds.
+
+### Mobile
+
+- **Controller: update required.** Take the whole of `native-samples/`. Needed
+  for group-photo crops (1.3.33) and "Search more photos" (1.3.38); link
+  `PhotosUI` (1.3.32).
+- **Picker:** one screen per photo type with a guide screen for a type the
+  scan did not find, a bottom bar with the progress pill and a plus menu, one
+  ring for scan, selection and build progress, and "Search more photos" for
+  full access.
+- **Matching and iCloud:** best thumbnails first, mobile cap 200, slow-link
+  stop, 90 second hard stop, type read on the small copy, replay of the last
+  scan's matches, true-side and knee-length side reads, group-photo crops,
+  photo-access reporting.
+- **Configuration:** every screen's text through `config.content.galleryPick`
+  (groups `topUpCameraPage` and `photoTypeGuidePage`, old names still read),
+  host images for the guide screens and the intro slides, per-type camera
+  heading and button.
+
+## [1.3.42] — 2026-12-09
+
+### Mobile
+
+- **Guide group renamed.** `typeGuidePage` is now `photoTypeGuidePage`, both
+  the text group under `content.galleryPick` and the root image block
+  (`goodPhoto`, `badPhoto`). The old name is still read as the new one
+  (`TOPUP_PAGE_ALIAS`).
+- **Camera text per type.** The "Take it now" camera's group is now
+  `topUpCameraPage` (`topUpPage` is still read as it, `TOPUP_PAGE_ALIAS`). New
+  names with no default: `selfieHeadingTitle`, `frontHeadingTitle`,
+  `sideHeadingTitle` for the opening heading, and `selfieButtonText`,
+  `frontButtonText`, `sideButtonText` for the button; unset, the generated
+  heading and `buttonText` show as before (`TOPUP_COPY_PER_TYPE`). The
+  countdown label is `topUpCameraPage.countingButtonText`, no longer read from
+  `capturePage`.
+- **Docs:** the text groups and names that are accepted but not shown in the
+  current build are listed as such (`landingPage`, `capturePage`, the one-grid
+  and old scanning names in `pickerPage`).
+
+## [1.3.41] — 2026-12-08
+
+### Mobile
+
+- **Per-type screen headings reworded.** Selfie: "The clearest selfie is
+  chosen." / "Swap it if another shows your face better." Front: "Your best
+  full body photos." / "Swap any for one in fitted clothes that shows your
+  whole body." Side: "Check these are you." / "Swap any for one that shows
+  your whole body from the side." (`pickerPage.selfieStepHeadingTitle`,
+  `…StepSubHeadingTitle` and the front and side pairs.)
+
+## [1.3.40] — 2026-12-08
+
+### Mobile
+
+- **Intro slides reworded.** The five lines now read: "First, take a selfie.
+  It's what finds the photos of you." / "Then allow access to your photos. They
+  never leave your iPhone." / "Screenshots and anything private are never
+  looked at." / "Your selfie finds the photos of you, right on your iPhone." /
+  "You choose which ones to use, and only those are sent." Android says
+  "phone" for "iPhone" (`libraryIntroPage.slide1Text` … `slide5Text`).
+
+## [1.3.39] — 2026-12-08
+
+### Mobile
+
+- **The plus opens a menu, not a sheet.** The bar's plus now opens a card just
+  above the bar with one row per way to add a photo, each a direct action:
+  "Choose from camera roll" (Search more with full access, Load more with
+  limited, only when there is something to fetch) and "Take it now" (the camera
+  for this type, only while the type is still short). The plus reads as an X
+  while the card is open; a tap on it, or anywhere outside the card, closes it
+  (`GalleryAddSheet`). The card's rows and its X did not act in 1.3.38: the
+  gallery lives in a shadow root, and the page-level listener saw every tap as
+  one on the host. A clear backdrop inside the gallery takes them now.
+- **Bar sizes from the design.** Pill and Next share the bar's width equally,
+  both 48 px tall; the pill's ring is 30 px with a 15 px bold percent beside
+  it; the plus is a 48 px circle between them.
+
+## [1.3.38] — 2026-12-08
+
+### Mobile
+
+- **"Search more photos".** With full photo access, a button under the grid and
+  on a type's guide screen after a scan that left iCloud photos unreached
+  (`skipped.cloudLeft` on `onGalleryScanComplete`). A tap runs a further pass
+  with the same selfie; the ring shows it and the picker locks as for a
+  load-more. The button hides once a pass reports nothing left
+  (`SEARCH_MORE_ENABLED`).
+- **Matches are not downloaded again.** The controller keeps the last scan's
+  matches for the email, with their scores and analyses, and a later scan sends
+  them again without a download when the scan store's face vectors for the
+  photo still match the selfie, a new selfie included. A further pass thus
+  spends its 90 seconds on the photos left (`cloudReplayMatches`; the report
+  counts `cloudReplayed`; the trail reads "replayed from the last scan").
+- **Full downloads go to what the user still lacks.** The 320 px small copy's
+  shoulders and face angle now say front, side or unsure before the full
+  download (`cloudTypeFromPreview`). Full downloads come from a pool by need:
+  sides first while fewer than `cloudSideEnough` (4) are in, then selfies,
+  unsure ones and fronts still wanted, clear fronts last once `cloudFrontEnough`
+  (10) are in, and with `cloudFrontSkipWhenEnough` not fetched at all, left for
+  a later pass (trail "looks like a front and enough fronts are in"; the report
+  counts `cloudFrontsSkipped` and `cloudPreviewLooks`). A clear front is wide
+  shoulders with the face turned under about 20° (`cloudPreviewFrontYaw`);
+  anything in between is unsure and fetched like a side. Small copies run on
+  their own queue, full copies on another, each as many at a time as before.
+- **Bottom bar on the per-type screens.** Selfie, front and side get a
+  three-part bar: a grey pill with a small ring and the percent beside it (the
+  scan while it runs, then the step progress), a round plus that opens a
+  bottom sheet of cards ("Take a photo" for this type, only while the type is
+  still short; "Add photos", which is Search more with full access or Load more
+  with limited, only when there is something to fetch; the picked card is
+  outlined and a Continue button does it; a tap outside closes it,
+  `GalleryAddSheet`), and the Next or Continue button. On those screens the ring leaves
+  the heading, and the wide "Take it now" and the more-photos buttons under
+  the grid go. The searching and build screens keep the ring by the heading
+  (`BOTTOM_BAR_V2`). The ring component takes a size and a percent switch.
+
+## [1.3.37] — 2026-12-08
+
+### Mobile
+
+- **Swipe slider: no give past the ends.** Dragging right on the first slide or
+  left on the last used to move the strip a little, like a rubber band; it now
+  stays put.
+
+## [1.3.36] — 2026-12-08
+
+### Mobile
+
+- **The ring shows no percentage.** The number inside the progress ring is off
+  (`RING_SHOW_PERCENT`); screen readers still get the value.
+- **The iCloud pass ends at its 90 second limit, whatever is still queued.**
+  A photo whose face was too small was fetched bigger inside the pass, up to 30
+  seconds each on mobile data, and 41 of those stretched one scan to ten minutes.
+  Past the limit no bigger copy is fetched and the photo counts as face too small
+  (`cloudHardStop`; the report counts `cloudLargerSkipped`). The limit itself is
+  unchanged: 30 seconds after the local pass, 90 while a confirmed photo is
+  still coming down.
+
+## [1.3.35] — 2026-12-08
+
+### Mobile
+
+- **The scan ring keeps its last 5% for the end checks.** The counted part
+  (photos and downloads) runs to 95%; the ring sits there while the host runs
+  its end-of-scan checks and reads 100% with scan complete. In 1.3.34 it read
+  100% through those checks (`RING_SCAN_CAP`).
+
+## [1.3.34] — 2026-12-08
+
+### Mobile
+
+- **iCloud downloads go to the best thumbnails first.** A library mostly in
+  iCloud could pass more candidates than the per-scan cap allows, and the cap
+  was spent newest first, so older full-length photos the scan had found before
+  were never fetched. Selfie-shaped thumbnails and a lone person at least 0.6 of
+  the frame tall still start at once; a shorter lone person (0.4 to 0.6) waits
+  until the local pass ends and starts tallest first in the room left
+  (`cloudStrongFirst`, `cloudStrongLine`). The report counts them
+  (`cloudDeferred`, `cloudDeferredStarted`) and the trail says
+  "weak candidate, no room left under the cap" for the ones not reached.
+- **Mobile data cap raised** from 100 to 200 downloads per scan, the same as
+  Wi-Fi (`cloudDownloadCapMobile`). Small copies are fetched first and are cheap.
+- **Slow link stop.** After three small-copy downloads in a row time out or
+  fail, no more downloads start, the ones still queued are dropped, and the scan
+  ends without the wait after the local pass, so the user can go on with what
+  was found (`cloudSlowLinkEnabled`, `cloudSlowLinkTimeouts`). The report says
+  `cloudSlowLink` and when (`cloudSlowLinkAtMs`); the trail reads "link too slow,
+  downloads stopped".
+- **One place for progress.** The ring right of the heading shows the scan
+  while it runs, on the searching screen and the per-type screens alike, and the
+  footer's bar and "still looking" lines are not shown meanwhile; once the scan
+  is complete the ring counts the per-type screens as before
+  (`RING_SCAN_PROGRESS`). The ring is its own component, `GalleryProgressRing`.
+- **Build screen ring.** The same ring beside "Creating your Muse" fills on a
+  clock, fast at first and slower near the end, to 95% over 2 minutes, and sits
+  there if the Muse takes longer. When the Muse arrives it jumps to 100% and
+  holds 0.6 s before the Muse shows (`BUILD_RING`, `BUILD_RING_SECONDS`,
+  `BUILD_RING_CAP`, `BUILD_RING_HOLD_MS`). The build itself is unchanged.
+
+## [1.3.33] — 2026-12-07
+
+**Page and controller.** The controller update replaces `FaceVision.swift`, `GallerySettings.swift` and `GroupCrop.swift`.
+
+### Changed
+
+- **Controller (iOS sample): the edge crop never cuts into the shopper.** With a friend's body
+  reaching past the shopper's shoulder, or the shopper's arm around the friend, the cut fell
+  inside the shopper and took an arm. The cut now stays outside the box around the shopper's
+  joints plus the tight box's side margin (`uploadCropSideMargin` 0.15): it moves out to the
+  shopper's edge and keeps the slice of the friend the tight box would keep too, with the full
+  height and the far side as before. On the 22 group photos, 32 of 56 people with a body read
+  still get an edge crop, 29 of them with the cut moved out. Trace: `edge` ends in "cut moved out to the
+  shopper's box". The edge crop also drops the full height: it keeps the tight box's rows, the head
+  room above the joints and face and the foot room below (`uploadCropEdgeFullHeight` off; on, the
+  full height), since a shopper at the side of a 3:4 photo went up as a strip near 1:5 tall, which
+  the build service refused. And the box that is shown and sent is now checked before it is kept:
+  it must hold the shopper's face and every read joint, else the tight box goes, or the whole photo
+  (trace `uploadCropRefused`), so no rule can send a cut shopper again. Controller update: yes,
+  `GroupCrop.swift`, `FaceVision.swift`, `GallerySettings.swift`.
+- **Page: unusable fronts and sides are hidden from the per-type screens.** A photo the host
+  marked `usable: false` (sitting, lying down, gated, torso unread, under 0.45) was shown faded
+  at the bottom and could never be pre-selected; with the user picking by hand it only
+  confused. Hidden now (`HIDE_UNUSABLE_TILES`; off shows them faded as before). Controller
+  update: no.
+
+### Fixed
+
+- **Page: the camera opened for a second selfie, or for a front or side, no longer shows a
+  zoomed preview on iPhone.** The per-type camera asks for an upright 3:4 stream; iPhone
+  reports that size in the stream's settings but delivers the frames wide (1920×1440), so
+  the upright preview cropped them to about 1.8 times and the saved shot was a wide frame
+  with the face small. The page now judges the shape from the first frame itself and, when
+  it comes wide, reopens the camera once with the sides swapped, as it already did for
+  Android from the settings (`CAMERA_PORTRAIT_RETRY_ON_FRAME`; the console and host log
+  note "frames … reopening swapped"). A selfie asked for from a per-type screen or a guide
+  opens square, as the matching selfie does, which phones answer exactly
+  (`TOPUP_SELFIE_SQUARE`); fronts and sides keep 3:4. Controller update: no.
+
+## [1.3.32] — 2026-12-07
+
+**Page and controller.** The controller update replaces `BodyScore.swift`, `FaceVision.swift`,
+`GalleryPhotos.swift`, `GalleryScan.swift`, `GallerySettings.swift`, `GroupCrop.swift`,
+`LibraryScan.swift`, `ScanReport.swift`, `ScanStore.swift` and `ViewController.swift`, and adds the Info.plist key
+`PHPhotoLibraryPreventAutomaticLimitedAccessAlert`.
+
+### Added
+
+- **Controller (iOS sample): "Load more photos" under limited access no longer ends the
+  app.** The picker call, `presentLimitedLibraryPicker(from:completionHandler:)`, is an
+  extension on `PHPhotoLibrary` from the `PhotosUI` framework. The source imports
+  `PhotosUI`, but Swift links a framework only when one of its own symbols is used, and
+  an extension method is not one, so the project never linked it; at run time the call
+  threw `unrecognized selector` on the main thread and the app ended, seen by testers as
+  a freeze. The project now links `PhotosUI` (`-framework PhotosUI` in Other Linker
+  Flags, both schemes); an app that copies the Swift files must link it too. Also: the
+  host refuses to present the picker while another sheet or alert is still up, and
+  tells the page (`onGalleryPickMore` `{ state: "blocked", reason }`), reporting each
+  picker it does open (`state: "opened"`); the page records `pick_more_blocked` and
+  `pick_more_opened`, and the scan summary and report carry `pickMoreOpened` and
+  `pickMoreBlocked`. The app sets `PHPhotoLibraryPreventAutomaticLimitedAccessAlert`
+  so iOS's own "Select More Photos / Keep Current Selection" alert is not shown; the
+  page's button is the one way to add photos.
+  Controller update: yes, `ViewController.swift`, `GalleryPhotos.swift`,
+  `LibraryScan.swift`, the Info.plist key and the `PhotosUI` link.
+- **Controller (iOS sample): a hand behind the back no longer reads a profile as a loose
+  garment** (`profileArmBehindCut`, `profileArmBehindOffset` 0.30, `profileArmBehindBand` 1.3).
+  A true profile reads its torso from the body's depth, the whole silhouette at the torso rows.
+  A forearm held behind the back, or out in front, sits inside that silhouette, so it was counted
+  as depth and the photo was filtered as loose (torso fit 0). Now an arm whose wrist sits 0.3
+  torso lengths or more from the neck-to-hip line has its forearm band, 1.3 times the usual arm
+  band since a hand pressed to the back pulls the shirt out with it, left out of the depth rows,
+  as the arm bands are left out of the width read; the near arm hanging at the side is inside
+  the outline and stays. A 90° profile with a hand behind the back, read loose at depth 0.72
+  before, reads 0.51 (fitted, Tier A). On the labelled sets, 784 photos: 4 standing people with
+  arms forward or out move from loose to fitted (one of them a hoodie the backend labels loose),
+  3 move from Tier B to A, and 2 bent 37° into a dishwasher (already flagged as leaning) move
+  from A to B; no other verdict changes. The report's body readings add `armBehind`.
+  Controller update: yes, `GallerySettings.swift`, `BodyScore.swift`.
+- **Controller (iOS sample): a shopper at the edge of a group is sent with the view, not a tight
+  box** (`uploadCropEdge`, `uploadCropEdgeBodyLine` 0.12, `uploadCropEdgeGap` 0.02,
+  `uploadCropEdgeOverlap` 0.25). When every other body in a group photo stands on one side of
+  the shopper, the shown and sent crop is now the photo cut at that side only: full height, out
+  to the far edge, the ground and the view kept, a friend's hand on the shoulder left in. A
+  column of the photo counts as a body when a person's mask fills more than 0.12 of its height,
+  so an arm across a shoulder is not a body; scanning out from the shopper's centre, the first
+  column that is someone else's body is the cut, with 0.02 of the width kept clear before it.
+  Bodies on both sides, or a body over more than a quarter of the shopper's own columns (someone
+  in front or behind), keep the tight box of 1.3.30. With five or more people, the ones Vision
+  could not separate count as bodies too. Nobody's body beside at all (people too small or far
+  behind to cross the line) sends the photo whole. Read from the masks the group route already
+  has, about 5 ms a photo on a Mac. On 22 group photos with 61 faces: 36 edge crops, 25 tight.
+  `trace["groupCrop"]["edge"]` in the scan report says what was read. Controller update: yes,
+  `GallerySettings.swift`, `GroupCrop.swift`, `FaceVision.swift`.
+- **Controller (iOS sample): iCloud-only photos are downloaded for a person 0.4 of the frame
+  tall, not 0.6, and the report says why a thumbnail was refused** (`cloudPersonHeight` 0.4).
+  A photo with no copy on the phone is judged on the 120 px thumbnail the phone keeps, and was
+  downloaded only when one person stood at least 0.6 of the frame tall; the scan's own body gate
+  accepts a span of 0.4, so about half of good full-length photos never left iCloud (on 730
+  labelled head-to-toe photos the old line passed 56%, the new one 89%; one client's library
+  had 1753 of 2701 photos refused this way, among them a 45° side the limited-access scan then
+  matched and picked). The download caps are unchanged. The trail entry `noImage:thumbnail`
+  now carries `thumbPx`, `people`, `tallest` and `faces` and its `why` names the reason (nobody
+  found, several people, a person under the line, no face), `cloudPreviewRejected` names the
+  reason the same way, and the summary adds `cloudThumbnailOut { nobody, several, short }`.
+  The scan store's `cloudThumbnail` and `cloudSmallCopy` records now carry the gate values they
+  were judged with and go stale on their own when those change, so no `rulesVersion` bump is
+  needed: on the first scan after this update every iCloud skip is judged again on its
+  thumbnail, downloaded if it now passes, and matched; stored candidates and the other
+  verdicts are kept. Controller update: yes, `ViewController.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ScanStore.swift`.
+- **The photo-library permission is reported.** The host sends `onGalleryPhotoAccess
+  { level, prompted }` once it has asked and before any scan work: `level` is `full`,
+  `limited` (Select Photos) or `denied`, and `prompted` says whether the system prompt
+  was shown this time or the answer was already on file. The page records it as the
+  `photo_access` event and shows nothing. The same `access` object rides on
+  `onGalleryScanComplete`, so the scan report carries it, and the scan summary adds
+  `photoAccess` and `photoAccessPrompted`. Before this, the level could only be read
+  back from `limited` on `scan_complete` and `denied` on `scan_failed`, after the scan.
+  Controller update: yes, `GalleryScan.swift`, `LibraryScan.swift`, `ScanReport.swift`,
+  `ViewController.swift`.
+
+### Changed
+
+- **Page and controller: photos fill their tiles, and a cropped photo sits on a blurred fill.**
+  Tiles showed each photo whole on white, so a 3:4 photo in a 4:5 tile had bars at the sides
+  and a cropped group photo (tall and narrow, 1.3.30) had wide ones. Now a photo fills its tile
+  edge to edge, trimmed 3% at the top and bottom when its shape differs, as a camera shot
+  already did. A photo the controller shows and sends as its crop is instead shown whole over
+  the same thumbnail drawn once more behind it, stretched to the tile, blurred 6 px and dimmed
+  to 70% (`BLUR_TILE_FILL`); for that the match carries `cropped: true` on
+  `onGalleryMatchFound`. Per-type screens, the grid and the picks row alike; tile sizes do not
+  change. Display only: nothing sent changes, no new request to the host. Controller update:
+  yes, `LibraryScan.swift` (without it a cropped photo fills its tile like the rest).
+- **Page: each per-type screen opens at the top.** Next and Back kept the scroll position of
+  the screen before, so a long front list left the side screen half-way down. The content
+  area is scrolled back to the top when the step changes. Controller update: no.
+- **Page: the selfie screen waits for the scan.** Its tiles and Next are held until
+  the scan ends, so the front and side screens are never seen while the scan runs,
+  and Continue no longer stops a running scan (`SELFIE_STEP_WAITS_FOR_SCAN` on,
+  `CONTINUE_STOPS_SCAN` off; the `scan_stopped_by_continue` event stays defined but
+  does not fire). The pre-selected front and side picks can be unticked and swapped
+  for another of their type, like the selfie (`LOCK_PRESELECTED_BODY` off; the
+  `lockedPickNotice` line is not shown). Controller update: no.
+- **Page: a "Load more photos" pass locks the picker like the first scan.** The
+  progress bar and count show, tiles, Next and Continue are held until the pass
+  ends, and the screen then returns as it was with the new photos merged in
+  (`LOAD_MORE_LOCKS_PICKER`). Photos judged earlier are not scanned again; the
+  pre-selection fills only empty slots from the new photos and never swaps a tick.
+  Controller update: no.
+
+## [1.3.30] — 2026-12-04
+
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`FaceVision.swift`, `GalleryPhotos.swift`, `GroupCrop.swift`, `LibraryScan.swift` and
+`ViewController.swift`; the page works with the 1.3.29 controller too.
+
+### Added
+
+- **Controller (iOS sample): a library photo scored from its group crop is shown and sent as
+  that crop** (`uploadCropEnabled`, `uploadCropGroupOnly`, `uploadCropShown`, `uploadCropMaxPixels`
+  4096, `uploadCropJPEGQuality` 0.92). The build service takes the largest person in the frame,
+  so a photo with someone closer to the camera builds the wrong body. A photo with other
+  people in it that passed through the group route (`groupCropEnabled`) now keeps a crop box,
+  as four fractions of the frame with the photo's analysis: the box around the shopper's joints
+  and face with `uploadCropSideMargin` 0.15 each side, `uploadCropHeadRoom` 0.10 above and
+  `uploadCropFootRoom` 0.06 below (`uploadCropTight`; off, the wider 3:4 scoring crop), so the grid tile, the
+  full view and the build screen all show the shopper alone from the first load, and the
+  upload cuts the same box out of the full-size file (long side capped at 4096 px) as a JPEG
+  with `original: false` and `cropped: true`. No Vision work is added and no crop is held in
+  memory: tiles are cut from the photo library's own render at the size the tile needs. The
+  crop carries the file's own camera metadata, upright; depth data does not survive, so a
+  photo that needs it should be sent whole (switch off). A photo of the shopper alone, a
+  selfie, a camera shot and a Live Photo's video are unchanged; any failure shows and sends
+  the photo whole. `uploadCropGroupOnly` off also crops a shopper alone under
+  `uploadCropWhenNarrowerThan` 0.6 of the frame wide (box under the matched body's head,
+  `uploadCropSideMargin` 0.15, `uploadCropHeadRoom` 0.10, `uploadCropFootRoom` 0.06); that
+  rule cropped nearly every full-length photo, since a standing person is 0.3–0.5 of a
+  portrait frame wide, so it is off. `uploadCropShown` off keeps the crop to the upload. The
+  page needs no change to show the crop (`SHOW_UPLOAD_CROP` stays off). Not yet checked
+  against the build service.
+  Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ViewController.swift`.
+- **Page: a photo the host sent up cropped is known to the page.** `onGalleryFullImage`
+  may carry `cropped: true`; the page records it and leaves the original-file analytics flag
+  alone for such a photo. Switch `SHOW_UPLOAD_CROP` (off) would reload the tile from the host
+  under a fresh URL for a host that crops only at upload; the iOS host serves the crop itself,
+  so it stays off. Controller update: no.
+
+### Changed
+
+- **Page: the per-type picker tiles match the design.** Tiles are 4:5 with small
+  rounded corners, four to a screen, each photo shown whole and fading in as it
+  loads; a ticked tile is outlined and carries a smaller tick. The front and side
+  guide buttons read *Next* like the selfie guide (`typeGuidePage.frontButtonText`,
+  `sideButtonText`). The "how the search works" loop before photo access runs faster
+  (one pass in 12 s instead of 30 s). Controller update: no.
+
+## [1.3.29] — 2026-12-03
+
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift`, `ScanStore.swift` and
+`ViewController.swift`; the page works with the 1.3.26 and 1.3.21 controllers too.
+
+### Added
+
+- **Controller (iOS sample): the library scan gives a photo with no face the same second look
+  at the head** (`scanFaceRetryEnabled`, `scanFaceRetryPersonHeight` 0.2). On the labelled sets
+  23% of the side photos were skipped as "no face": a true profile's face is 60–90 px on the
+  scan render and the face finder misses it. Now, when the render shows no face, a cheap person
+  read runs first; if someone stands at least a fifth of the frame tall (a person side-on reads 0.2–0.5
+  tall), the body pose runs, and with
+  a nose and an eye seen the head is cut from the largest copy on the phone (never iCloud),
+  enlarged to `captureFaceRetryPixels` and searched again. A face found there reads its vector
+  from that crop and goes through the match, the session rescue and the gates like any other;
+  a photo passes on its face, never on the body alone, and no face on the crop is still "no
+  face". The scan store remembers the second look as `noFaceChecked`; a "no face" stored by an
+  earlier scan is looked at once more on the next scan, then kept. The scan summary adds
+  `faceRetried`, `faceRetryFound` and `faceRetryMatched`, and the console notes each face
+  found this way. The pose read for the second look runs again later on the same photo when a
+  face is found, so a photo that passes costs one extra pose; a photo of nobody costs one
+  person read. Controller update: yes, `GallerySettings.swift`, `FaceVision.swift`,
+  `LibraryScan.swift`, `ScanStore.swift`, `ViewController.swift`.
+- **Controller (iOS sample): a 45–70° side whose torso could not be read gets a usable tier**
+  (`sideTorsoNeutralEnabled`, `sideTorsoNeutral` 0.5). Turned that far, the near arm lies over
+  the torso and the torso rows stop at the arm, so the torso read nothing and the photo got no
+  tier (`torsoUnreadNoTier`): 34 of the 214 labelled sides. Now such a side that stands head to
+  toe with its legs read, and nothing else gating it, takes a neutral torso and Tier B at most,
+  so the picker takes it when no Tier A side is left for the slot and never over one. True
+  profiles keep their depth read; sitting, gated and loose-garment photos are unchanged.
+  Controller update: yes, `GallerySettings.swift`, `BodyScore.swift`.
+- **Controller (iOS sample): a side the selfie cannot place is matched against the shopper's
+  other matched photos** (`matchedFaceRescueEnabled`, `matchedFaceRescueDistance` 0.55). Every
+  photo was held against one face, the selfie, a front view; a side against a front is the face
+  model's worst case, and a side turned 60° or more passed on only 11 of 57 on the labelled
+  sets. A side kept for the session rescue (under 0.80, a full score) that finds no session
+  anchor is now held against the nearest face among the photos the scan matched under the cut
+  (clean faces, never one rescued itself); under 0.55 to one of them it joins the matches, sent
+  with the held-back matches and its real distance, the scan report marking it `rescuedBy` the
+  match with "matched-face rescue". Still a face match: body and clothes play no part. On the
+  labelled sets a person's own sides pass 111 of 186 (85 on the selfie alone), sides turned 60°
+  or more 28 of 57, and other people's 0 of 670. The 0.80 band itself must not be opened this
+  way (other people's sides would pass 223 of 480), so the session anchor keeps that role. The
+  scan summary adds `matchedFaceRescued`. Controller update: yes, `GallerySettings.swift`,
+  `LibraryScan.swift`.
+### Changed
+
+- **Page: the picker is three screens, one per photo type.** After the selfie the
+  flow shows the selfies found so far (1 of 3) under "Which selfie do you like
+  best?", filling while the scan runs with the progress bar and count in the
+  footer; tiles are live from the first match, and Next enables at one tick. Next
+  shows the fronts (2 of 3), then the sides (3 of 3), each needing two ticks;
+  Continue on the side screen starts the upload and the build. Continue while the
+  scan still runs builds with the photos in hand and stops the scan (`GALLERY_RESET`
+  is sent; later scan messages are ignored). Back steps to the previous screen;
+  Back on the first starts over. The scan-end pre-selection fills only the slots
+  the user has not ticked. A type the scan never found shows a guide in place of
+  its grid once the scan has ended (a good and a bad drawn example, one line, a
+  button that opens the camera for that type, *Load more photos* with limited
+  access); a type with some but not enough keeps its grid, and its one button
+  switches from Next to *Take it now — <type>* once the scan has ended. The
+  camera returns to the same screen once the type has what it needs. The grid
+  is two columns of rounded tiles, and a ticked tile shows a tick, no number.
+  With no match at all the user walks the three guides in turn; the
+  five-shot camera fallback is not used. Switch `PICKER_PER_TYPE` (off restores
+  the single grid and the fallback). Text keys `pickerPage.stepLabel`,
+  `nextButtonText`, `continueButtonText`, `selfieStepHeadingTitle`,
+  `selfieStepSubHeadingTitle`, `frontStep*`, `sideStep*`, and the new
+  `typeGuidePage` group; events `picker_step_shown`, `picker_step_next`,
+  `picker_step_back`, `type_guide_shown`, `type_guide_camera_opened`,
+  `scan_stopped_by_continue`, plus a `step` property on `photo_selected`,
+  `photo_deselected` and `topup_opened`; `previewPhase` values `pickerSelfie`,
+  `pickerFront`, `pickerSide`, `guideSelfie`, `guideFront`, `guideSide`.
+  Controller update: no.
+
+## [1.3.26] — 2026-12-02
+
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift`, `GalleryPhotos.swift`,
+`ScanStore.swift` and `ViewController.swift` (and the Kotlin files of the same names, plus
+`GalleryScan.kt`); the page works with the 1.3.21 controller too.
+
+### Added
+
+- **Page: a "how the search works" screen** after the height question and before
+  the selfie. A grid of placeholder tiles in which one photo appears and is ticked, on
+  a loop, under "Finding your photos happens on your phone." and "Nothing is sent
+  anywhere until you choose what to use.", with a note that the phone will ask for
+  photo access next. Back returns to the last question, Continue goes to the selfie.
+  Behind `SHOW_LIBRARY_INTRO`; text keys `libraryIntroPage` (`headingTitle`,
+  `subHeadingTitle`, `gridLabel`, `buttonText`, `footerText`); events
+  `library_intro_shown`, `library_intro_continued`, `library_intro_dismissed`.
+  Controller update: no.
+
+### Changed
+
+- **Page and controller (iOS): only an accepted camera shot is stored and counted**
+  (`captureKeepsAcceptedOnly` in `GallerySettings.swift`, `TOPUP_COUNT_ACCEPTED_ONLY` on the
+  page). The host stores a shot's bytes before judging it and had no way to drop one, so a
+  refused shot (not the shopper, gated, untyped, not head to toe, someone else in it) kept one
+  of the twelve capture slots until the flow reset; after twelve refusals the host answered
+  "store-full" while the page still showed none taken. The page, for its part, counted a shot
+  it then refused itself. Now a refused shot leaves the host's capture and analysis stores at
+  once and the page's count, so the limit of twelve is the accepted shots. Notices are
+  unchanged. Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`.
+
+### Fixed
+
+- **Page: a tile's score badge, id, pick number or info button drew over the picker's notice.**
+  The notice sits in the pinned strip under the header, which stacked at 1; the badges stack at
+  1 and 2 and come later in the page, so they painted on top. The strip now stacks at 3.
+  Controller update: no.
+- **Controller (iOS and Android samples): a side taken with the flow's camera is accepted as
+  the shopper under 0.80, and a camera shot with no face gets a second look at the head**
+  (`captureSideRescueEnabled`, `captureFaceRetryEnabled`, `captureFaceRetryHeads` 2.5,
+  `captureFaceRetryPixels` 1000). Few libraries hold two sides, so most shoppers take theirs
+  with the flow's camera, and a profile reads 0.60–0.78 against the selfie even when it is the
+  shopper: the identity check from 1.3.19 refused it as "not the person in the selfie". A shot
+  typed as a side by its shoulders now passes under `sessionRescueMaxDistance`, since
+  the selfie was taken in this same flow, by the same hands, minutes before; fronts and selfies
+  keep the cut. A shot the face finder found no face in (a 90° profile, face about 100 px
+  wide) was refused untyped; now, when the body pose sees a nose and an eye, the head is
+  cropped from the shot, enlarged and searched again, and a face found there goes through the
+  identity check and the gates like any other. On 50 labelled sides with no face found, the
+  second look finds one on 22; the rest are back views or heads too small. No face on the
+  second look still refuses the shot. The same head crop is read when the face was found but
+  its vector lands over the cut: on a full-length shot the face is 60–90 px and its points
+  often collapse (eyes a few px apart), which throws the vector off; the enlarged crop holds
+  them, and the nearer distance counts. A shot whose face the landmark read misses is typed
+  by its shoulders instead of refused untyped. A refused shot logs both distances and the cut.
+  A camera side the face read still cannot place but reads under 0.95
+  (`captureSideStrangerDistance`), most often the shopper at a full 90° where half the face is
+  hidden and the rest is 80 px wide, is refused with "we couldn’t match this face to your
+  selfie, turn your eyes a little toward the camera" (`captureSideFaceWhy`); a 70–80° turn
+  reads fine. At 0.95 and over, or with no read, the notice stays "not the person in the
+  selfie", as for fronts: on the labelled sets the shopper's own 90° sides sit under about
+  0.90 and other people's mostly over it.
+  `sessionRescueMaxDistance` is 0.80 (was 0.75), for the scan's session rescue and the camera
+  side alike: a 90° profile taken in the flow read 0.76 on the head crop. On the labelled sets a
+  person's own sides pass at 79% (72% at 0.75) and other people's at 15% (6%); the scan's
+  anchor rule (a sure match within two minutes, same clothes) and the camera's own session
+  bound the latter. On Android a no-face shot used to be typed from the body
+  alone, with no identity check; it is now refused as on iOS. Controller update: yes,
+  `GallerySettings.swift`, `GalleryPhotos.swift` (and `GallerySettings.kt`, `GalleryScan.kt`).
+- **Controller (iOS, Android and web hosts): a side just past the face cut is kept when
+  the same session holds a sure match** (`sessionRescueEnabled`, `sessionRescueMaxDistance`
+  0.80, `sessionRescueAnchorDistance` 0.50, `sessionRescueWindowSeconds` 120,
+  `sessionRescueOutfitDeltaE` 20). A 90° profile often reads 0.60–0.78 against the selfie,
+  just over the cut of 0.60, and was dropped. Such a side, fully scored and clean, now joins
+  the matches at the end of the scan when a match at 0.50 or under was taken within two
+  minutes of it in the same clothes (torso colour within 20 ΔE; a selfie anchor has no torso
+  read, so identity and time alone decide there). It is sent with the held-back matches, with
+  its real distance, so nothing on screen moves during the scan; the report's trail marks it
+  `matched` with `rescuedBy` and the summary counts `sessionRescued`. Photos with other people,
+  not head to toe, blurred, loose or otherwise gated never qualify. Verified on a staged
+  selfie + profile pair: the side went from no match to Tier B, usable. Controller update:
+  yes, `GallerySettings.swift`, `FaceVision.swift`, `LibraryScan.swift`.
+- **Controller (iOS, Android and web hosts): the loose-garment legs check is skipped on a
+  profile** (`looseGarmentSkipsProfiles`). Seen side-on the legs stack, so the leg outline
+  reads wide for the joints even in fitted trousers and a profile in trousers was dropped as
+  "loose garment: legs fit 0.40". The torso check, read by depth on a profile, and the garment
+  labels still apply. On the 237 labelled photos no verdict changes. Controller update: yes,
+  `GallerySettings.swift`, `BodyScore.swift`.
+
+## [1.3.21] — 2026-12-01
+
+**Page and controller.** The controller update replaces `GallerySettings.swift`,
+`GalleryPhotos.swift`, `BodyScore.swift`, `FaceVision.swift` and
+`LibraryScan.swift` (and the Kotlin files of the same names); the page works with
+the 1.3.20 controller too, without the two new reads.
+
+### Changed
+
+- **Controller (iOS, Android and web hosts): a side cut at the knee is allowed**
+  (`kneeLengthSidesEnabled`, `kneeLengthKnees` 2, `kneeLengthHeightShare` 0.73). A
+  photo with the head and both knees in frame, no ankle, and the shoulders turned to a
+  side now passes the head-to-toe gate as a knee-length side, scored with the shin
+  reading missing and its height estimated from the knee, and sent with `kneeUp: true`.
+  The page already ranks a `kneeUp` photo after every head-to-toe one and picks it only
+  when no head-to-toe side is left for the slot. Fronts and three-quarters still need
+  the ankle. Controller update: yes, `GallerySettings.swift`, `GalleryPhotos.swift`,
+  `BodyScore.swift`, `FaceVision.swift`, `LibraryScan.swift` (and the Kotlin files of
+  the same names).
+- **Controller (iOS sample): a true profile reads its torso from the body's depth**
+  (`profileTorsoReadEnabled`, `profileShoulderSpread` 0.20, `profileTorsoDepth`
+  0.46, `profileTorsoDepthMax` 0.90). A 90° side photo has its shoulders on one
+  spot and the near arm over the torso, so the torso rows stopped at the arm,
+  read nothing, and the photo got no tier (`torsoUnreadNoTier`) and could never be
+  picked. Now the rows run through the whole silhouette and the depth is read
+  against a fitted body's, on the usual torso curve; the arms, which lie over the
+  torso, take its fit. On the ten labelled sets this changes five verdicts, all
+  toward the backend's: two fitted profiles become Tier A, two loose ones are
+  dropped as loose garment and one more falls to Tier B. Controller update: yes,
+  `BodyScore.swift` and `GallerySettings.swift`; mirrored to the Android sample
+  (`BodyScore.kt`, `GallerySettings.kt`) and to the browser host's `bodyScore.ts`
+  on the `web/gallerypick` branch.
+- **Page: a true side before a three-quarter for the side slots** (switch
+  `PRESELECT_TRUE_SIDE_FIRST`). The pre-selection now fills a side slot with a true
+  side whenever one is available, and applies the different-session rule among the
+  true sides; a three-quarter is chosen only when no true side is left. Before, the
+  session rule could hand the second slot to a three-quarter from another day while a
+  Tier A true side from the first pick's session stayed in the grid, and the locked
+  picks then kept the shopper from swapping it in. Controller update: no.
+
+## [1.3.20] — 2026-11-25
+
+**Page and controller.** The controller update replaces `SwanEnvironment.swift`,
+`ScanReport.swift` and `BodyScore.swift` (and the Kotlin files of the same names).
 
 ### Changed
 
@@ -44,6 +636,14 @@ onwards; those entries are kept for reference and need nothing on your side.
   `BodyScore.swift` and `BodyScore.kt`); on 1,021 labelled photos no score, tier
   or verdict changes. Android also copies only the body area into memory
   (`fixedScaleBodyOnly`), with the same readings on 381 bodies.
+
+- **Page: the top-up camera looked zoomed on Android.** The photo screens ask
+  the camera for upright 3:4 (1440×1920); Android reads the two sides the other
+  way round and answers with a landscape 1920×1440 stream, which the portrait
+  preview then crops to its middle, and the shot came out landscape. When the
+  stream comes back landscape the page now asks again with the sides swapped,
+  which gives the upright stream. Behind `CAMERA_PORTRAIT_RETRY`. The selfie
+  screen (square) and iOS were unaffected. Controller update: no.
 
 ## [1.3.19] — 2026-11-20
 

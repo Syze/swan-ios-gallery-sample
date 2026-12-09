@@ -11,6 +11,9 @@ import Vision
 struct ScanAnalysis {
     let type: PhotoType
     let body: BodyCheck
+    /// Where the photo is shown and sent from, as a fraction of the upright photo, origin top-left.
+    /// Nil: whole — see `uploadCropEnabled`.
+    var crop: CGRect? = nil
 }
 
 /// What pose detection found of one person's body, and the verdict drawn from it,
@@ -57,8 +60,15 @@ struct BodyCheck {
             && footRoom >= ViewController.minFootRoom * span
     }
 
-    /// Enough of the body for the Muse: head to toe. Sent to the page as `isFullBody`.
-    var isHeadToToe: Bool { isHeadToAnkle }
+    /// A side cut at the knee: head, both knees, no ankle, shoulders turned — see `kneeLengthSidesEnabled`.
+    var isKneeLengthSide: Bool {
+        guard ViewController.kneeLengthSidesEnabled, let spread = shoulderSpread else { return false }
+        return headSeen && ankles < ViewController.minAnkles && knees >= ViewController.kneeLengthKnees && spread < ViewController.sideShoulderSpread
+    }
+    /// Enough of the body for the Muse: head to toe, or a side to the knee. Sent to the page as `isFullBody`.
+    var isHeadToToe: Bool { isHeadToAnkle || isKneeLengthSide }
+    /// A knee-length side, which the page picks only when no head-to-toe photo is left. Sent as `kneeUp`.
+    var kneeUp: Bool { !isHeadToAnkle && isKneeLengthSide }
 }
 
 /// Analyses produced during the scan, by asset id, so a tap is a lookup that agrees
@@ -80,6 +90,11 @@ enum ScanAnalysisStore {
     static func removeAll() {
         lock.lock(); defer { lock.unlock() }
         held.removeAll()
+    }
+
+    static func remove(_ id: String) {
+        lock.lock(); defer { lock.unlock() }
+        held[id] = nil
     }
 }
 
@@ -118,6 +133,11 @@ enum CaptureStore {
     static func removeAll() {
         lock.lock(); defer { lock.unlock() }
         held.removeAll()
+    }
+
+    static func remove(_ id: String) {
+        lock.lock(); defer { lock.unlock() }
+        held[id] = nil
     }
 
     static var count: Int {
@@ -161,10 +181,13 @@ enum Thumbnail {
 
     /// JPEG bytes for a `PHAsset.localIdentifier` or a `CaptureStore` id. `allowNetwork`
     /// is the iCloud split: grid tiles pass true, full renders never do. Metadata is dropped.
+    /// `crop` is the box the scan decided (`ScanAnalysis.crop`): the render is asked large enough for the
+    /// crop to reach `maxPixel`, then the crop is drawn out of it — never a full decode.
     static func jpeg(for localIdentifier: String,
                      maxPixel: CGFloat,
                      quality: CGFloat,
-                     allowNetwork: Bool = false) -> Data? {
+                     allowNetwork: Bool = false,
+                     crop: CGRect? = nil) -> Data? {
         if let held = CaptureStore.data(for: localIdentifier) {
             let rendered = CaptureStore.render(held, maxPixel: maxPixel, quality: quality)
             if rendered == nil { print("  ❌ capture render FAILED \(localIdentifier) at \(Int(maxPixel))px") }
@@ -180,18 +203,35 @@ enum Thumbnail {
         options.isNetworkAccessAllowed = allowNetwork
         options.isSynchronous = true
 
+        // With a crop, the render is only as large as the crop needs: its long side over the crop's share.
+        let wanted = crop.map { min(maxPixel / max($0.width, $0.height, 0.1), ViewController.uploadCropMaxPixels) } ?? maxPixel
         var data: Data?
         PHImageManager.default().requestImage(
             for: asset,
-            targetSize: CGSize(width: maxPixel, height: maxPixel),
+            targetSize: CGSize(width: wanted, height: wanted),
             // `.aspectFit` at every size: `.aspectFill` would crop the legs off a
             // full-length photo.
             contentMode: .aspectFit,
             options: options
         ) { image, _ in
-            data = image?.jpegData(compressionQuality: quality)
+            guard let image else { return }
+            data = crop.flatMap { cropped(image, to: $0, quality: quality) } ?? image.jpegData(compressionQuality: quality)
         }
         return data
+    }
+
+    /// `crop` (a fraction of the frame, origin top-left) drawn out of a render: one bitmap the crop's size,
+    /// upright whatever the render's orientation. Nil when the crop is too small to be a picture.
+    static func cropped(_ image: UIImage, to crop: CGRect, quality: CGFloat) -> Data? {
+        let size = image.size
+        let region = CGRect(x: crop.minX * size.width, y: crop.minY * size.height,
+                            width: crop.width * size.width, height: crop.height * size.height).integral
+        guard region.width >= 16, region.height >= 16 else { return nil }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: region.size, format: format).image { _ in
+            image.draw(in: CGRect(x: -region.minX, y: -region.minY, width: size.width, height: size.height))
+        }.jpegData(compressionQuality: quality)
     }
 }
 
@@ -506,6 +546,13 @@ extension ViewController {
             let isLive = asset.mediaSubtypes.contains(.photoLive)
             switch Original.bytes(for: asset, allowNetwork: true) {
             case .success(let original):
+                // The shopper cut out of the photo — see `uploadCropEnabled`.
+                if Self.uploadCropEnabled, let crop = self?.uploadCrop(original.data, id: id) {
+                    print("  \u{2702}\u{fe0f} upload crop \(id) — \(crop.note) (\(elapsedMs(since: startedAt))ms)")
+                    reply(["id": id, "dataURI": "data:image/jpeg;base64," + crop.data.base64EncodedString(),
+                           "original": false, "hasVideo": false, "cropped": true])
+                    return
+                }
                 reply(["id": id,
                        "dataURI": "data:\(original.mime);base64," + original.data.base64EncodedString(),
                        "original": true,
@@ -516,6 +563,48 @@ extension ViewController {
                 reply(["id": id, "error": reason.rawValue])
             }
         }
+    }
+
+    // MARK: - Upload crop
+
+    /// The shopper cut out of a library photo for upload — see `uploadCropEnabled`: the crop box the scan
+    /// decided (`ScanAnalysis.crop`), cut from the full-size file. Nil when the photo goes as its original:
+    /// no box, or any failure.
+    func uploadCrop(_ original: Data, id: String) -> (data: Data, note: String)? {
+        guard let region = ScanAnalysisStore.analysis(for: id)?.crop else { return nil }
+        guard let source = CGImageSourceCreateWithData(original as CFData, nil) else { return nil }
+        // The cap never above the file's own size: ImageIO logs an error for a larger one.
+        let header = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
+        let longSide = max(header[kCGImagePropertyPixelWidth] as? Int ?? 0, header[kCGImagePropertyPixelHeight] as? Int ?? 0)
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: longSide > 0 ? min(longSide, Int(Self.uploadCropMaxPixels)) : Int(Self.uploadCropMaxPixels),
+                                        kCGImageSourceCreateThumbnailWithTransform: true]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let w = CGFloat(image.width), h = CGFloat(image.height)
+        let pixels = CGRect(x: region.minX * w, y: region.minY * h, width: region.width * w, height: region.height * h).integral
+        guard pixels.width >= 64, pixels.height >= 64, let crop = image.cropping(to: pixels) else { return nil }
+        // The file's own camera metadata travels with the crop, upright; the pixel sizes inside it are dropped.
+        var properties = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
+        properties[kCGImagePropertyOrientation] = 1
+        properties[kCGImagePropertyPixelWidth] = nil
+        properties[kCGImagePropertyPixelHeight] = nil
+        if var tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+            tiff[kCGImagePropertyTIFFOrientation] = 1
+            properties[kCGImagePropertyTIFFDictionary] = tiff
+        }
+        if var exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            exif[kCGImagePropertyExifPixelXDimension] = nil
+            exif[kCGImagePropertyExifPixelYDimension] = nil
+            properties[kCGImagePropertyExifDictionary] = exif
+        }
+        properties[kCGImageDestinationLossyCompressionQuality] = Self.uploadCropJPEGQuality
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, crop, properties as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        let note = String(format: "box %.2f of the width → %dx%d, %dKB (file %dKB)",
+                          region.width, crop.width, crop.height, out.length / 1024, original.count / 1024)
+        return (out as Data, note)
     }
 
     // MARK: - Photo analysis
@@ -555,20 +644,39 @@ extension ViewController {
     /// The analysis itself, off the main thread. `captured` tells the web layer a
     /// photo it just took from one the user picked.
     func analyse(image: UIImage, id: String, captured: Bool) {
-        guard let cgImage = image.cgImage else {
+        guard let bitmap = image.cgImage else {
             print("❌ analyse FAILED \(id) — no bitmap")
             sendAnalysisError(id: id, captured: captured, error: "unavailable")
             return
         }
 
-        let orientation = Self.cgOrientation(image.imageOrientation)
+        var cgImage = bitmap
+        var orientation = Self.cgOrientation(image.imageOrientation)
 
         // The same face-to-body tie as the scan, so a tapped or captured photo is
         // judged on the body under its own face.
-        let face = self.largestFace(in: cgImage, orientation: orientation)
+        var face = self.largestFace(in: cgImage, orientation: orientation)
         let body = self.bodyCheck(in: cgImage, orientation: orientation, face: face?.boundingBox)
 
-        let type = self.classifyPhotoType(in: image, body: body)
+        // A camera shot with no face: one more look at the head alone — see `captureFaceRetryEnabled`.
+        // From here on the shot is the upright bitmap the pose was read on.
+        var retry: HeadCropFace?
+        if captured, face == nil, Self.captureFaceRetryEnabled, let pose = lastBodyObservation,
+           let upright = BodyScore.upright(cgImage, orientation), let found = headCropFace(in: upright, pose: pose) {
+            cgImage = upright
+            orientation = .up
+            face = found.face
+            retry = found
+            print("🔁 capture \(id) — face found on the head crop, \(Int(found.face.boundingBox.width * CGFloat(upright.width))) px wide")
+        }
+
+        // Typed by the shoulders when the face came from the crop: `classifyPhotoType` reads landmarks on the whole shot and has none.
+        var type = retry == nil ? self.classifyPhotoType(in: image, body: body)
+            : Self.photoType(faceRatio: Self.faceRatio(boxWidth: face!.boundingBox.width, in: cgImage), yaw: face!.yaw?.doubleValue, body: body)
+        // The landmark read behind `classifyPhotoType` can miss a profile the face finder caught: typed by the shoulders then.
+        if captured, type == .unknown, let face {
+            type = Self.photoType(faceRatio: Self.faceRatio(boxWidth: face.boundingBox.width, in: cgImage), yaw: face.yaw?.doubleValue, body: body)
+        }
 
         // A captured photo is analysed once, here, and stored so the tap that
         // follows takes the same path as a scanned one.
@@ -576,9 +684,31 @@ extension ViewController {
 
         // The shot must be the shopper in the selfie, at the scan's cut.
         if captured, Self.captureIdentityCheck, let face, let reference = referenceEmbedding, let recognizer = Self.faceRecognizer {
-            let distance = recognizer.embedding(in: cgImage, near: face.boundingBox, seed: face).map { FaceRecognizer.distance(reference, $0) }
-            if distance == nil || distance! >= Self.matchThreshold {
-                sendAnalysisError(id: id, captured: true, error: "unusable", filter: Self.captureNotShopperWhy)
+            // A face from the head crop is read on the crop, where it is large enough for landmarks.
+            let embedding = retry.map { recognizer.embedding(in: $0.crop, near: $0.cropFace.boundingBox, seed: $0.cropFace) }
+                ?? recognizer.embedding(in: cgImage, near: face.boundingBox, seed: face)
+            var distance = embedding.map { FaceRecognizer.distance(reference, $0) }
+            // A side's half face reads over the cut even for the shopper — see `captureSideRescueEnabled`.
+            let cut = Self.captureSideRescueEnabled && type == .side ? Self.sessionRescueMaxDistance : Self.matchThreshold
+            // On a full-length shot the face is 60–90 px and its points often collapse (eyes a few px apart), which
+            // throws the vector off. A shot over the cut is read again on the enlarged head crop, where the points
+            // hold, and keeps the nearer distance — see `captureFaceRetryEnabled`.
+            var cropDistance: Float?
+            if type != .selfie, retry == nil, Self.captureFaceRetryEnabled, distance == nil || distance! >= cut,
+               let pose = lastBodyObservation, let upright = BodyScore.upright(cgImage, orientation),
+               let found = headCropFace(in: upright, pose: pose),
+               let vector = recognizer.embedding(in: found.crop, near: found.cropFace.boundingBox, seed: found.cropFace) {
+                cropDistance = FaceRecognizer.distance(reference, vector)
+                if let d = cropDistance, distance == nil || d < distance! { distance = d }
+            }
+            if distance == nil || distance! >= cut {
+                func text(_ d: Float?) -> String { d.map { String(format: "%.2f", $0) } ?? "none" }
+                print("🚫 capture \(id) — not the shopper: face \(text(embedding.map { FaceRecognizer.distance(reference, $0) })), head crop \(text(cropDistance)), cut \(String(format: "%.2f", cut)), type \(type.rawValue)")
+                dropCapture(id)
+                // A side just over the line is most often the shopper at a full 90°: ask for the eyes. Far over it, or
+                // with no read at all, the usual notice — see `captureSideStrangerDistance`.
+                let nearMiss = type == .side && distance != nil && distance! < Self.captureSideStrangerDistance
+                sendAnalysisError(id: id, captured: true, error: "unusable", filter: nearMiss ? Self.captureSideFaceWhy : Self.captureNotShopperWhy)
                 return
             }
         }
@@ -587,11 +717,21 @@ extension ViewController {
         if captured, Self.captureGatesEnabled, type != .unknown, let face,
            let gate = captureGate(face: face, in: cgImage, orientation: orientation, type: type, body: body) {
             print("🚫 capture \(id) gated — \(gate)")
+            dropCapture(id)
             sendAnalysisError(id: id, captured: true, error: "unusable", filter: gate)
             return
         }
 
+        // The page's own refusals (`rejectReason` on the page): the shot fills no slot, so it leaves the stores too.
+        if captured, type == .unknown || body.hasOthers || (type != .selfie && !body.isHeadToToe) { dropCapture(id) }
         sendAnalysis(id: id, captured: captured, body: body, type: type)
+    }
+
+    /// Drops a camera shot the page will not take, so it holds none of the store's slots — see `captureKeepsAcceptedOnly`.
+    func dropCapture(_ id: String) {
+        guard Self.captureKeepsAcceptedOnly else { return }
+        CaptureStore.remove(id)
+        ScanAnalysisStore.remove(id)
     }
 
     /// Scores a captured photo as the scan would and returns the gate that fired, or nil.
@@ -621,7 +761,49 @@ extension ViewController {
                               expression: context.expression, labels: context.labels, handOnFace: context.handOnFace,
                               handNearFace: context.handNearFace, outfit: context.outfit, selfie: selfie, gates: gates,
                               coverReader: context.coverReader, document: context.document, body: bodyScore)
+        // The gate's working, so a refused shot can be read from the console.
+        if let gate = score.filter { print("🚫 capture gated — \(gate): \(score.reasons.joined(separator: ", "))") }
         return score.filter
+    }
+
+    /// A face Vision found on a crop of the head: the face in the shot's own coordinates, and the enlarged crop
+    /// with the face as found there, for the identity vector.
+    struct HeadCropFace {
+        let face: VNFaceObservation
+        let crop: CGImage
+        let cropFace: VNFaceObservation
+    }
+
+    /// The face on a crop of the head, placed by the body pose, for a camera shot Vision found no face in — see
+    /// `captureFaceRetryEnabled`. `upright` is the shot the pose was read on, the right way up. Nil without a nose
+    /// and an eye (a back view), or when the crop holds no face either.
+    func headCropFace(in upright: CGImage, pose: VNHumanBodyPoseObservation) -> HeadCropFace? {
+        let w = CGFloat(upright.width), h = CGFloat(upright.height)
+        // Pixels from the top-left corner, as CGImage crops.
+        func point(_ joint: VNHumanBodyPoseObservation.JointName) -> CGPoint? {
+            guard let p = try? pose.recognizedPoint(joint), p.confidence >= Self.bodyJointConfidence else { return nil }
+            return CGPoint(x: p.location.x * w, y: (1 - p.location.y) * h)
+        }
+        guard let nose = point(.nose), point(.leftEye) != nil || point(.rightEye) != nil, let neck = point(.neck) else { return nil }
+        let head = [nose, point(.leftEye), point(.rightEye), point(.leftEar), point(.rightEar)].compactMap { $0 }
+        let centre = CGPoint(x: head.map(\.x).reduce(0, +) / CGFloat(head.count), y: head.map(\.y).reduce(0, +) / CGFloat(head.count))
+        // Neck to eyes is about half a head.
+        let headPx = max(abs(neck.y - centre.y) * 2.2, 40)
+        let side = headPx * Self.captureFaceRetryHeads
+        let region = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+            .intersection(CGRect(x: 0, y: 0, width: w, height: h)).integral
+        guard region.width > 16, region.height > 16, let crop = upright.cropping(to: region) else { return nil }
+        let scale = max(1, Self.captureFaceRetryPixels / region.width)
+        guard let enlarged = BodyScore.resampled(crop, by: Double(scale)) else { return nil }
+        let request = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cgImage: enlarged, options: [:]).perform([request])
+        guard let found = request.results?.max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }) else { return nil }
+        // Back into the shot's normalised coordinates (origin bottom-left).
+        let b = found.boundingBox
+        let box = CGRect(x: (region.minX + b.minX * region.width) / w, y: (h - region.maxY + b.minY * region.height) / h,
+                         width: b.width * region.width / w, height: b.height * region.height / h)
+        let face = VNFaceObservation(requestRevision: found.requestRevision, boundingBox: box, roll: found.roll, yaw: found.yaw, pitch: found.pitch)
+        return HeadCropFace(face: face, crop: enlarged, cropFace: found)
     }
 
     /// The one place `onGalleryPhotoAnalysis` is built, so a cached verdict and a
@@ -636,6 +818,7 @@ extension ViewController {
             "captured": captured,
             "lowerBodyJoints": body.lowerJoints,
             "isFullBody": isFullBody,
+            "kneeUp": body.kneeUp,
             // The web refuses the photo on this — the only way a photo from the flow's
             // own camera, which never passes the scan gate, is held to the same rule.
             "otherPeople": body.hasOthers,
@@ -769,6 +952,8 @@ extension ViewController {
         lastReferenceQuality = nil
         referenceEmbedding = nil
         isLimitedAccess = false
+        pickMoreOpened = 0
+        pickMoreBlocked = 0
         // Cleared with the reference face: every verdict here was reached against it.
         ScanAnalysisStore.removeAll()
     }
@@ -813,11 +998,13 @@ final class PhotoSchemeHandler: NSObject, WKURLSchemeHandler {
             let startedAt = Date()
             // Same split as the base64 fallback: a grid tile may be fetched from
             // iCloud, a full-size render may not.
+            // A matched photo with a crop box shows as that crop everywhere — see `uploadCropShown`.
             let data = Thumbnail.jpeg(
                 for: id,
                 maxPixel: wantsFull ? Thumbnail.fullPixels : Thumbnail.gridPixels,
                 quality: wantsFull ? Thumbnail.fullQuality : Thumbnail.gridQuality,
-                allowNetwork: !wantsFull
+                allowNetwork: !wantsFull,
+                crop: ViewController.uploadCropEnabled && ViewController.uploadCropShown ? ScanAnalysisStore.analysis(for: id)?.crop : nil
             )
             let ms = elapsedMs(since: startedAt)
 

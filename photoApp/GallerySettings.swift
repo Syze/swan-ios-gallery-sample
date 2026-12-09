@@ -32,6 +32,88 @@ extension ViewController {
     /// A camera shot must be the shopper in the selfie, at the scan's cut; the page shows `captureNotShopperWhy`.
     static let captureIdentityCheck = true
     static let captureNotShopperWhy = "not the person in the selfie"
+    /// The notice for a camera side the face read cannot place but reads under `captureSideStrangerDistance`: most
+    /// often the shopper at a full 90°, where half the face is hidden and the rest is 80 px wide; a 70–80° turn, one
+    /// eye toward the camera, reads fine. At or over that distance the face is someone else's and
+    /// `captureNotShopperWhy` is shown. On the labelled sets the shopper's own 90° sides sit under about 0.90 and
+    /// other people's mostly over it. The page shows the text as "That one won't work — {why}. Try again."
+    static let captureSideFaceWhy = "we couldn’t match this face to your selfie, turn your eyes a little toward the camera"
+    static let captureSideStrangerDistance: Float = 0.95
+    /// On, a camera shot typed as a side by its shoulders passes the identity check under `sessionRescueMaxDistance`
+    /// instead of the scan's cut: a profile reads 0.60–0.78 against the selfie even for the shopper, and the selfie
+    /// was taken in this same flow, by the same hands, minutes before. Fronts and selfies keep the cut. Off: the cut
+    /// for every shot.
+    static let captureSideRescueEnabled = true
+    /// On, a camera shot Vision finds no face in is tried once more on a crop of the head, placed by the body pose
+    /// (a nose and an eye seen; a back view has none): a profile's face is about 100 px on the shot and Vision misses
+    /// it there, but finds it on the head alone, enlarged to `captureFaceRetryPixels`. The crop is
+    /// `captureFaceRetryHeads` heads wide. The face found there goes through the identity check and the gates like
+    /// any other; no face on the crop still refuses the shot. Off: a shot with no face is refused.
+    static let captureFaceRetryEnabled = true
+    static let captureFaceRetryHeads: CGFloat = 2.5
+    static let captureFaceRetryPixels: CGFloat = 1000
+    /// On, a library photo Vision finds no face in gets the same second look at the head as a camera shot (the
+    /// crop and size above): a cheap person read first, and only when someone stands at least
+    /// `scanFaceRetryPersonHeight` of the frame tall does the body pose run (0.2: a person side-on reads 0.2–0.5 tall on the labelled sets; 0.5 lost a third of them); with a nose and an eye seen, the head
+    /// is cut from the largest copy on the phone, enlarged and searched again. A face found there reads from that
+    /// crop and goes through the match, the rescue band and the gates like any other; a photo passes on its face,
+    /// never on the body alone. No face on the crop is still "no face". The store remembers the second look
+    /// (`noFaceChecked`), so a "no face" from an earlier scan is looked at once more, then kept. Off: a photo with
+    /// no face on the render is skipped as before.
+    static let scanFaceRetryEnabled = true
+    static let scanFaceRetryPersonHeight: CGFloat = 0.2
+    /// On, a camera shot the page will not take (refused here, or untyped, not head to toe, or with someone else in
+    /// it) leaves the capture and analysis stores at once, so only accepted shots hold the store's slots and the
+    /// page's count. Off: a refused shot stays in the store until the flow resets.
+    static let captureKeepsAcceptedOnly = true
+    /// On, a library photo scored from its group crop (`groupCropEnabled`: other people in the frame, the
+    /// shopper cut out and scored alone) is sent cropped to that crop, and shown as it when `uploadCropShown`
+    /// is on. The crop box is decided once, at match time, and kept as four fractions of the frame, so the
+    /// grid tile, the full view and the upload all show the same crop: tiles are cut from the photo library's
+    /// own render, the upload from the full-size file (long side capped at `uploadCropMaxPixels`) as a JPEG at
+    /// `uploadCropJPEGQuality` carrying the file's camera metadata, upright; depth data does not survive. Sent
+    /// with `original: false` and `cropped: true`. A photo of the shopper alone, a selfie, a camera shot, a
+    /// Live Photo's video and any failure go whole, as before. Off: every library photo is shown and sent whole.
+    /// `uploadCropGroupOnly` off widens the crop to a shopper alone under `uploadCropWhenNarrowerThan` of the
+    /// frame wide: the box under the matched body's head from the scan's own people read, widened by
+    /// `uploadCropSideMargin` of its width each side, `uploadCropHeadRoom` above and `uploadCropFootRoom`
+    /// below. (A standing person is 0.3–0.5 of a portrait frame wide, so that rule crops nearly every
+    /// full-length photo; it is off.)
+    /// `uploadCropTight` on: the shown and sent crop is the box around the shopper's joints and face, widened by
+    /// `uploadCropSideMargin` of its width each side, `uploadCropHeadRoom` above and `uploadCropFootRoom` below.
+    /// Off: the scoring crop itself, which is widened toward 3:4 and so takes in more of the people beside.
+    /// `uploadCropEdge` on: when every other body stands on one side of the shopper, the shown and sent crop
+    /// is the photo cut at that side only — full height, out to the far edge, the view and the ground kept,
+    /// a friend's hand on the shoulder left in — in place of the tight box. A column of the photo is a body
+    /// when a person's mask fills more than `uploadCropEdgeBodyLine` of its height (an arm across a shoulder
+    /// is thinner); scanning out from the shopper's centre, the first column that is someone else's body is
+    /// the cut, `uploadCropEdgeGap` of the width kept clear before it, but never inside the box around the
+    /// shopper's joints plus `uploadCropSideMargin` of its width: an arm around a friend, or a friend's body
+    /// reaching past the shopper's shoulder, moves the cut out to the shopper's edge and keeps the slice of
+    /// the friend the tight box would keep too. Bodies on both sides, or someone else's body over more than
+    /// `uploadCropEdgeOverlap` of the shopper's own columns (in front or behind): the tight box as before.
+    /// Nobody's body beside at all (people too small or far behind to cross the line): the photo goes whole. Off: the tight box for every group crop.
+    /// `uploadCropEdgeFullHeight` on: the edge crop keeps the photo's full height (a shopper at the side of a
+    /// 3:4 photo then goes up as a strip near 1:5 tall, which the build service does not take). Off: the rows
+    /// of the tight box, `uploadCropHeadRoom` above the joints and face and `uploadCropFootRoom` below, so the
+    /// shape stays near the tight box's. Either way the box that is shown and sent is checked to hold the
+    /// shopper's face and every read joint; one that does not is refused and the tight box, or the whole
+    /// photo, goes instead (trace `uploadCropRefused`).
+    static let uploadCropEnabled = true
+    static let uploadCropGroupOnly = true
+    static let uploadCropShown = true
+    static let uploadCropTight = true
+    static let uploadCropEdge = true
+    static let uploadCropEdgeBodyLine: Double = 0.12
+    static let uploadCropEdgeGap: CGFloat = 0.02
+    static let uploadCropEdgeOverlap: Double = 0.25
+    static let uploadCropEdgeFullHeight = false
+    static let uploadCropWhenNarrowerThan: CGFloat = 0.6
+    static let uploadCropMaxPixels: CGFloat = 4096
+    static let uploadCropSideMargin: CGFloat = 0.15
+    static let uploadCropHeadRoom: CGFloat = 0.10
+    static let uploadCropFootRoom: CGFloat = 0.06
+    static let uploadCropJPEGQuality: CGFloat = 0.92
 
     /// Match the face before running body pose (the most expensive request), so a
     /// face at or past `gapCutCeiling` skips pose. A small face, which the final
@@ -154,6 +236,32 @@ extension ViewController {
     /// An animal box must reach this share of the shopper's box height to count; smaller is in the distance.
     static let animalBesideRatio: CGFloat = 0.25
     static let animalConfidence: Float = 0.5
+
+    // MARK: - Other people in the photo: crop to the shopper
+
+    /// On, a photo the face gate would leave out for other people in it (a group, or someone the person detector
+    /// counted) gets one more try when exactly one face is the shopper's: Vision's per-person masks give the
+    /// shopper's outline, the crop is framed on the shopper's joints and face (`GroupCrop.swift`), the others are
+    /// painted flat grey, and the crop goes through the usual gates and scores as a photo of one person. The full
+    /// photo is what the page shows and uploads; only the numbers come from the crop. Off: left out as before.
+    static let groupCropEnabled = true
+    /// More faces than this stay a group untried: Vision separates at most four people, and in a larger crowd
+    /// one mask always holds two.
+    static let groupCropMaxFaces = 4
+    /// Space around the shopper's joints and face, as a share of their box, before the crop is widened toward 3:4.
+    static let groupCropMargin: CGFloat = 0.12
+    /// A torso band (shoulders to hips) or leg band (hips to feet) with more than this share of someone else's
+    /// pixels is covered: the photo is left out, since the body score would read the other person.
+    static let groupCropCoveredLine: Double = 0.15
+    /// On, the crop skips the other-people count: a painted-out silhouette can still be counted as a person.
+    static let groupCropSkipsPeopleGate = true
+    /// Several faces under the cut (a relative who reads near the selfie): the closest is still taken as the
+    /// shopper when the next face is at least this much further away. Closer than that, nobody is cropped.
+    static let groupCropClosestGap: Float = 0.15
+    /// A crop with legs but no ankle is cut once more from the larger copy, at this many times the scan
+    /// render's long side, as the whole-photo retry does — see `requireFullBody`. 1 turns the retry off: in
+    /// group photos the missing ankle is out of frame or behind someone, and the larger copy found none.
+    static let groupCropRetryTimes: CGFloat = 1
 
     /// How far (degrees) the reference selfie's head may be turned before a retake is
     /// asked for. Same limits as the library's flat-face rule in `MuseScore`.
@@ -426,6 +534,10 @@ extension ViewController {
     /// real outer layer on Vision (784 labelled photos: 70 coats caught, 4 fitted tops lost).
     static let looseGarmentLabels: Set<String> = ["gown", "sari", "kimono", "wedding_dress", "cloak", "poncho", "bathrobe", "costume", "jacket"]
     static let looseGarmentLine: Float = 0.3
+    /// On, the legs check (`looseLegsFit`) is skipped on a profile (see `profileTorsoReadEnabled`): seen side-on the
+    /// legs stack, so the leg outline is wide for the joints even in fitted trousers. The torso check (read by depth
+    /// there) and the garment labels still apply. Off: the legs check runs on every photo.
+    static let looseGarmentSkipsProfiles = true
     /// Fit at or under which a region reads as loose clothing (torso 0.35 is a width 1.25× the
     /// joints imply). Not when an object covers the region, and legs only when standing with legs apart.
     static let looseTorsoFit: Double = 0.35
@@ -435,6 +547,68 @@ extension ViewController {
     /// On, a full-length photo whose torso width could not be read gets no tier: it stays in the
     /// grid but is never pre-selected, since the Muse cannot be measured from it.
     static let torsoUnreadNoTier = true
+    /// On, a side turned 45–70° (shoulders under `sideShoulderSpread` apart but not a true profile) whose torso
+    /// could not be read, because the near arm covers it and the rows stop at the arm, takes a neutral torso of
+    /// `sideTorsoNeutral` instead of no tier: only when it stands head to toe, its legs read, and nothing else
+    /// gates it. Tier B at most, so it is pre-selected only when no Tier A side is left for the slot. On the
+    /// labelled sets 34 of 214 sides read "torso unread"; the standing ones in that band gain a usable tier.
+    /// Off: no tier, as `torsoUnreadNoTier` says.
+    static let sideTorsoNeutralEnabled = true
+    static let sideTorsoNeutral: Float = 0.5
+    /// On, a true profile (shoulders under `profileShoulderSpread` apart, as a share of the torso length) reads
+    /// its torso from the body's depth instead of its width: the rows run through the whole silhouette, arm
+    /// included, and the fit compares that depth with `profileTorsoDepth` times the torso length, on the
+    /// usual torso curve. The arms, which lie over the torso in a profile, take the torso's fit. Off, a
+    /// profile's torso rows stop at the arm, read as nothing, and the photo gets no tier (`torsoUnreadNoTier`).
+    static let profileTorsoReadEnabled = true
+    static let profileShoulderSpread: Double = 0.20
+    /// A fitted body's depth at the chest, as a share of the torso length. On the labelled sets' standing
+    /// profiles, fitted bodies read 0.41–0.54 and loose outfits 0.57 and over; 0.46 puts the loose line
+    /// (torso fit 0.35) at 0.57.
+    static let profileTorsoDepth: Double = 0.46
+    /// A depth over this share of the torso length is not a body (the row ran into something beside it); the
+    /// usual read stands then.
+    static let profileTorsoDepthMax: Double = 0.90
+    /// On, a forearm held behind the back (or out in front) in a profile is cut from the depth rows: an arm
+    /// whose wrist, or elbow when the wrist is unseen, sits `profileArmBehindOffset` torso lengths or more
+    /// from the neck-to-hip line sticks out of the torso's silhouette, so its band is left out of the depth
+    /// read, as the arm bands are left out of the width read. The near arm hanging at the side stays
+    /// (its wrist is within the torso's outline) and its depth reads as before. Off, the whole silhouette is
+    /// the depth, and a hand behind the back reads as a loose torso.
+    static let profileArmBehindCut = true
+    static let profileArmBehindOffset: Double = 0.30
+    /// The cut forearm's band, as a multiple of the usual arm band: a hand pressed to the back pulls the shirt
+    /// out with it, so the band is wider than the arm itself.
+    static let profileArmBehindBand: Double = 1.3
+    /// On, a side whose face reads between the cut and `sessionRescueMaxDistance` is still taken as the shopper when a
+    /// sure match (`sessionRescueAnchorDistance` or under) was taken within `sessionRescueWindowSeconds` of it in the
+    /// same outfit (torso colour within `sessionRescueOutfitDeltaE`): a profile the face model cannot place, from the
+    /// same session as a front it can. A selfie anchor carries no outfit read, so identity and time alone decide
+    /// there. The photo is sent at the end of the scan with its real distance. Off: the face line alone decides.
+    static let sessionRescueEnabled = true
+    /// 0.80 since 2 Dec 2026 (0.75 before): a 90° profile taken in the flow read 0.76 on the head crop. On the labelled
+    /// sets a person's own sides pass at 79% (72% at 0.75) and other people's at 15% (6%); the scan's anchor rule and
+    /// the camera's own session bound the latter.
+    static let sessionRescueMaxDistance: Float = 0.80
+    static let sessionRescueAnchorDistance: Float = 0.50
+    static let sessionRescueWindowSeconds: TimeInterval = 120
+    static let sessionRescueOutfitDeltaE: Double = 20
+    /// On, a side kept for the session rescue that finds no anchor is held against the scan's own matches instead:
+    /// the nearest face among the photos matched under the cut (clean faces, never one that was itself rescued).
+    /// Under `matchedFaceRescueDistance` to one of them, the side joins the matches. A side against a front selfie
+    /// is the face model's worst case; the same side against the shopper's other photos is not. Still a face
+    /// match: the body and clothes play no part. On the labelled sets a person's own sides pass 111 of 186
+    /// (85 on the selfie alone) and other people's 0 of 670; at 0.60 one stranger gets through. Needs
+    /// `sessionRescueEnabled`. Off: the session anchor alone rescues.
+    static let matchedFaceRescueEnabled = true
+    static let matchedFaceRescueDistance: Float = 0.55
+    /// The same clothes: the torso's mean colour (CIELAB) within `sessionRescueOutfitDeltaE`. True when the anchor has
+    /// no torso read (a selfie); false when the candidate has none.
+    static func sameOutfit(_ candidate: [String: [Double]]?, anchor: [String: [Double]]?) -> Bool {
+        guard let y = anchor?["torso"], y.count == 3 else { return true }
+        guard let x = candidate?["torso"], x.count == 3 else { return false }
+        return zip(x, y).reduce(0.0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }.squareRoot() <= sessionRescueOutfitDeltaE
+    }
     /// On, a photo of the shopper sitting gets no tier: it stays in the grid but is never pre-selected,
     /// since the Muse needs a standing body. On 1021 labelled photos, 73 sitting photos reached Tier A at 0.55.
     static let sittingNoTier = true
@@ -534,6 +708,15 @@ extension ViewController {
     /// Knees the head-to-toe check needs with `headToAnkleOnly`: on 1021 labelled photos, the 4
     /// pre-selects a knee rules out are all ones the backend refuses.
     static let gateKnees = 1
+    /// On, a side photo cut at the knee passes the head-to-toe gate as a knee-length side: head in frame, no
+    /// ankle, `kneeLengthKnees` knees, and the shoulders turned to a side (`sideShoulderSpread`). It is sent
+    /// with `kneeUp: true`, which the page picks only when no head-to-toe photo is left for a side slot.
+    /// Fronts and three-quarters stay head to toe. Off: a knee-length photo is not head to toe.
+    static let kneeLengthSidesEnabled = true
+    static let kneeLengthKnees = 2
+    /// Where the knee sits in a standing body, as a share of its height: the body-size gate's estimate
+    /// of the full height when no ankle is in frame.
+    static let kneeLengthHeightShare: Double = 0.73
 
     /// Body turn, in degrees, from which a full-length photo is a side. Estimated from
     /// the shoulder spread against a front's spread, to about ±10°.
