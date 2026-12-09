@@ -39,7 +39,6 @@ That's it. **92 names**: 84 across the 14 pages, plus 8 shared buttons and notes
     galleryPick: {
 
       common:             { …}   // buttons & notes that appear on many pages
-      landingPage:        { …}   // the first screen: one button
       introPage:          { …}   // the drawer that introduces the flow
       genderPage:         { …}   // shown only when the host sends no gender
       heightPage:         { …}
@@ -47,8 +46,8 @@ That's it. **92 names**: 84 across the 14 pages, plus 8 shared buttons and notes
       selfiePage:         { …}
       searchingPage:      { …}
       pickerPage:         { …}   // the main photo-picking screen
-      capturePage:        { …}   // "take 5 photos" fallback
-      topUpPage:          { …}   // take photos for the missing angles
+      photoTypeGuidePage: { …}   // a type the search did not find (was typeGuidePage)
+      topUpCameraPage:    { …}   // the "Take it now" camera (was topUpPage)
       buildingPage:       { …}
       previewPage:        { …}
       failedPage:         { …}
@@ -142,17 +141,6 @@ Change once, changes everywhere.
 
 ---
 
-### `landingPage`
-
-The first screen: the Muse picture with one button over it. Tapping the
-button slides the intro drawer up.
-
-| Name | Current text |
-|---|---|
-| `buttonText` | Discover on you |
-
----
-
 ### `introPage`
 
 The drawer that slides up over the landing screen.
@@ -234,32 +222,71 @@ same either way.
 ### `libraryIntroPage`
 
 Shown after the questions and before the selfie, so the shopper knows what the
-photo-access prompt is for. Behind `SHOW_LIBRARY_INTRO`.
+photo-access prompt is for. Behind `SHOW_LIBRARY_INTRO`. Five slides the shopper
+swipes through (or taps the dots); the button stays off until the last slide.
 
 ```
 ┌───────────────────────────┐
-│ Finding your photos... ←──┼── headingTitle
-│ Nothing is sent anyw... ←─┼── subHeadingTitle
+│ <                         │
+│ Take a selfie, so we  ←───┼── slide1Text … slide5Text (one per slide)
+│ can recognise you.        │
 │   ▢ ▢ ▢                   │
-│   ▢ ▢ ▢   (animated grid) │  (not editable)
+│   ▢ ▢ ▢   (search grid)   │  (not editable)
 │   ▢ ▢ ▢                   │
-│     ( Your photos. )   ←──┼── gridLabel
-│ [      Continue      ] ←──┼── buttonText
-│ Your phone will ask... ←──┼── footerText
+│       • ○ ○ ○ ○           │  (page dots)
+│ [      Continue      ] ←──┼── buttonText (off until slide 5)
+│ Swipe to see how it... ←──┼── swipeHintText (slides 1–4)
+│                        ←──┼── footerText (slide 5)
 └───────────────────────────┘
 ```
 
 | Name | Current text |
 |---|---|
-| `headingTitle` | Finding your photos happens on your phone. |
-| `subHeadingTitle` | Nothing is sent anywhere until you choose what to use. |
-| `selfieCaption` | A selfie. *(pill, beat 1 of 5)* |
-| `gridLabel` | Your photos. *(pill, beat 2)* |
-| `screenshotsCaption` | Screenshots are never looked at. *(pill, beat 3)* |
-| `findsCaption` | It finds photos of you. On your iPhone. *(pill, beat 4; Android: "On your phone.")* |
-| `chooseCaption` | You choose. Only those are sent. *(pill, beat 5)* |
+| `slide1Text` | Take a selfie, so we can recognise you. |
+| `slide2Text` | Allow access to your photos. They never leave your iPhone. *(Android: "your phone.")* |
+| `slide3Text` | Screenshots and private photos are never looked at. |
+| `slide4Text` | Your selfie finds the photos of you, on your iPhone. *(Android: "on your phone.")* |
+| `slide5Text` | You choose which to use. Only those are sent. |
+| `swipeHintText` | Swipe to see how it works. |
+| `dotLabelText` | Slide {n} of {count} *(read out by screen readers for each dot)* |
 | `buttonText` | Continue |
 | `footerText` | Your phone will ask you to allow photo access next. |
+
+#### Slide text and photos — `config.libraryIntroPage`
+
+Each slide can have its own text and photos. Name the slide (`slide1` … `slide5`) and give
+only what you want to change:
+
+```json
+"libraryIntroPage": {
+  "slide1": {
+    "text": "First, take a selfie. It's what finds the photos of you.",
+    "selfie": "https://your-cdn.com/selfie.jpg",
+    "yourPhotos":  ["https://your-cdn.com/me-1.jpg", "https://your-cdn.com/me-2.jpg", "https://your-cdn.com/me-3.jpg"],
+    "otherPhotos": ["https://your-cdn.com/other-1.jpg", "https://your-cdn.com/other-2.jpg", "https://your-cdn.com/other-3.jpg"]
+  },
+  "slide2": { "text": "Then allow access to your photos." },
+  "slide3": { "text": "Screenshots are never looked at." }
+}
+```
+
+| Name | What it is |
+|---|---|
+| `text` | The slide's heading. |
+| `selfie` | 1 image link: the selfie, first in the grid. |
+| `yourPhotos` | 3 image links: photos of you. They stay until the last slide. |
+| `otherPhotos` | 3 image links: other photos. They fade out on the last slides. |
+
+- **Leave anything out and it keeps its default.** Text falls back to `slide<n>Text` above.
+- **Photos carry over.** Set them on `slide1` and every slide uses them; set them again only on
+  a slide that should look different.
+- The two screenshot tiles and where each photo sits in the grid are automatic.
+- Image links must start with `https://`, open without a login, and point straight at a
+  JPEG, PNG or WebP image. About 400 px wide is enough.
+- **Mistakes fall back to the default.** Wrong values (not text, not a link, a list without
+  exactly 3 links) are ignored. A link that doesn't load (broken, needs a login, `http://`,
+  or a format like HEIC) shows the default photo in its place. Each mistake is logged once
+  as a `[GalleryPick]` warning in the console.
 
 ---
 
@@ -408,31 +435,44 @@ names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 | `stepLabel` | {index} of 3 (over the heading; `{index}` is 1, 2 or 3) |
 | `nextButtonText` | Next (the same button reads `takePhotoButtonText` + " — " + the type, e.g. *Take it now — front*, while the type is short after the search) |
 | `continueButtonText` | Continue (the last screen's button; starts the build) |
-| `selfieStepHeadingTitle` | Which selfie do you like best? |
-| `selfieStepSubHeadingTitle` | Just how you like your face to look. Nothing else. |
-| `frontStepHeadingTitle` | Pick two from the front. |
-| `frontStepSubHeadingTitle` | Head to toe, facing the camera. |
-| `sideStepHeadingTitle` | Pick two from the side. |
-| `sideStepSubHeadingTitle` | Turned side on, head to toe. |
+| `selfieStepHeadingTitle` | The clearest selfie is chosen. |
+| `selfieStepSubHeadingTitle` | Swap it if another shows your face better. |
+| `frontStepHeadingTitle` | Your best full body photos. |
+| `frontStepSubHeadingTitle` | Swap any for one in fitted clothes that shows your whole body. |
+| `sideStepHeadingTitle` | Check these are you. |
+| `sideStepSubHeadingTitle` | Swap any for one that shows your whole body from the side. |
+| `searchMoreButtonText` | Search more photos (full access, after a scan that left iCloud photos unreached) |
+| `searchingMoreButtonText` | Searching… |
+| `addMenuLabel` | Add a photo (the plus menu's screen-reader name) |
+| `addMenuAddPhotos` | Choose from camera roll |
+| `addMenuTakePhoto` | Take it now |
+
+**Accepted but not shown** in the current build: `headingTitle`, `subHeadingTitle`,
+`buttonText` and `takePhotoButtonText` (the one-grid picker), the `scanning*` names (the
+ring carries the scan), and `picksChoosingTitle`, `picksTitle`, `pickedSubHeadingTitle`,
+`pickedPartialSubHeadingTitle`, `lockedPickNotice` (the picks row and locked picks are
+off). See §5.
 
 ---
 
-### `typeGuidePage` — a photo type the search did not find
+### `photoTypeGuidePage` — a photo type the search did not find
+
+Named `typeGuidePage` before 1.3.42; that name is still read as this group.
 
 Shown in place of one of the three per-type screens once the search has ended with no
-photo of that type: a good and a bad example (drawn, not photos), one line under them,
-and a button that opens the camera for that type. The `{index} of 3` line over the
-heading is `pickerPage.stepLabel`.
+photo of that type: a good and a bad example photo (the bad one grey, with a cross), and a
+button that opens the camera for that type. The sub-heading and the line under the photos
+are optional: left empty (the default) they are not shown.
 
 ```
 ┌───────────────────────────┐
-│ 3 OF 3                    │
-│ From the side          ←──┼── sideHeadingTitle
-│ Turned side on, head.. ←──┼── sideSubHeadingTitle
+│ Choose a photo of you  ←──┼── sideHeadingTitle
+│ from the side, head..     │
+│ (sub-heading)          ←──┼── sideSubHeadingTitle (empty: hidden)
 │ ┌────────┐  ┌────────┐    │
-│ │  ✓     │  │  ✕     │    │  (drawn examples — see §5)
+│ │     ✓  │  │     ✕  │    │  (example photos — not editable, see §5)
 │ └────────┘  └────────┘    │
-│ Not facing the camera..←──┼── sideLineText
+│ (line)                 ←──┼── sideLineText (empty: hidden)
 │                           │
 │ [        Next         ]←──┼── sideButtonText
 │ We only see the photos ←──┼── footerText
@@ -441,19 +481,54 @@ heading is `pickerPage.stepLabel`.
 
 | Name | Current text |
 |---|---|
-| `selfieHeadingTitle` | A selfie |
-| `selfieSubHeadingTitle` | Just you, face clearly visible. |
-| `selfieLineText` | Nobody else in the frame. |
+| `selfieHeadingTitle` | Choose a selfie where it's just you and your face is clear. |
+| `selfieSubHeadingTitle` | *(empty, hidden)* |
+| `selfieLineText` | *(empty, hidden)* |
 | `selfieButtonText` | Next |
-| `frontHeadingTitle` | From the front |
-| `frontSubHeadingTitle` | Facing the camera, head to toe. |
-| `frontLineText` | Whole body in the frame. |
+| `frontHeadingTitle` | Choose a full length photo of you facing the camera, in fitted clothes. |
+| `frontSubHeadingTitle` | *(empty, hidden)* |
+| `frontLineText` | *(empty, hidden)* |
 | `frontButtonText` | Next |
-| `sideHeadingTitle` | From the side |
-| `sideSubHeadingTitle` | Turned side on, head to toe. |
-| `sideLineText` | Not facing the camera, not angled. |
+| `sideHeadingTitle` | Choose a photo of you from the side, head to toe. |
+| `sideSubHeadingTitle` | *(empty, hidden)* |
+| `sideLineText` | *(empty, hidden)* |
 | `sideButtonText` | Next |
 | `footerText` | We only see the photos you choose. |
+
+#### Screen text and photos — `config.photoTypeGuidePage`
+
+Each of the three guide screens can have its own text and example photos. Name the screen
+(`selfie`, `front` or `side`) and give only what you want to change:
+
+```json
+"photoTypeGuidePage": {
+  "selfie": {
+    "title": "Choose a selfie where it's just you and your face is clear.",
+    "buttonText": "Next",
+    "goodPhoto": "https://your-cdn.com/guide/selfie-good.jpg",
+    "badPhoto": "https://your-cdn.com/guide/selfie-bad.jpg"
+  },
+  "front": { "goodPhoto": "https://your-cdn.com/guide/front-good.jpg" },
+  "side":  { "title": "Choose a photo of you from the side, head to toe." }
+}
+```
+
+| Name | What it is |
+|---|---|
+| `title` | The heading. |
+| `subtitle` | A line under the heading. Empty by default (hidden). |
+| `buttonText` | The main button. |
+| `goodPhoto` | 1 image link: the photo to aim for (with a tick). |
+| `badPhoto` | 1 image link: the photo to avoid (with a cross, shown grey). |
+
+- **Leave anything out and it keeps its default.** Text falls back to the names above
+  (`selfieHeadingTitle` and so on).
+- Image links must start with `https://`, open without a login, and point straight at a
+  JPEG, PNG or WebP image. About 600 px tall is enough; photos are shown 4:5, filled from the top.
+- **Mistakes fall back to the default.** Wrong values (not text, not a link, a list without
+  exactly 3 links) are ignored. A link that doesn't load (broken, needs a login, `http://`,
+  or a format like HEIC) shows the default photo in its place. Each mistake is logged once
+  as a `[GalleryPick]` warning in the console.
 
 With the camera allowance used up (twelve shots a run) the button is disabled and the
 footer shows `pickerPage.limitReachedText`. With limited photo access a *Load more photos*
@@ -461,25 +536,9 @@ button (`pickerPage.loadMoreButtonText`) sits under the main one.
 
 ---
 
-### `capturePage` — "take 5 photos" fallback
+### `topUpCameraPage` — the "Take it now" camera
 
-Shown when the photo search found nothing usable.
-
-| Name | Current text |
-|---|---|
-| `headingTitle` | We need a few more photos. |
-| `subHeadingTitle` | We couldn't find enough clear, full-length photos of you. Take the rest now. |
-| `buttonText` | Take new photos |
-| `countingButtonText` | Get into position… |
-| `limitedHeadingTitle` | These don't match your selfie. |
-| `limitedSubHeadingTitle` | Choose different photos of you, or take new ones now. |
-
-The two `limited*` names are shown instead of the heading and subheading when the
-user gave the app limited photo access.
-
----
-
-### `topUpPage` — photos for the missing angles
+Named `topUpPage` before 1.3.42; that name is still read as this group.
 
 Reached from the picker's **Take it now** button. The camera stays open between
 shots: a good shot fills its marker in the row above the preview and the heading
@@ -491,18 +550,21 @@ by itself. `{shot}` is replaced with the angle's name ("front", "side", "selfie"
 | `subHeadingTitle` | Prop your phone up and stand back so we can see your feet. |
 | `subHeadingTitleSelfie` | Hold the phone up and look at the camera. |
 | `buttonText` | Take photo |
+| `countingButtonText` | Get into position… *(while a full-length shot counts down)* |
 | `checkingButton` | Checking… *(while the phone checks the shot just taken)* |
 | `gotOneHeading` | Got a {shot}. One more {shot}. *(after a good shot, same angle still short)* |
 | `nextHeading` | Now a {shot} photo. *(after a good shot, next angle)* |
 
-**One extra name, with no fixed default:**
+**Names with no fixed default** (leave them out and nothing changes):
 
 | Name | Behaviour |
 |---|---|
 | `headingTitle` | Leave it out and the page keeps its current wording, `One more — a side photo.`, naming the angle it needs. Set it and your sentence is shown exactly as written, for every angle. |
+| `selfieHeadingTitle` / `frontHeadingTitle` / `sideHeadingTitle` | The opening heading for that type only, before any shot lands. `headingTitle` wins over them when set. After a good shot the heading is `gotOneHeading` or `nextHeading` as before. |
+| `selfieButtonText` / `frontButtonText` / `sideButtonText` | The button for that type only. Unset, `buttonText`. |
 
 > Two subheadings because a selfie needs different instructions from a full-length shot.
-> The heading is the same for both.
+> The heading and the button are shared unless the per-type names are set.
 
 ---
 
@@ -634,7 +696,8 @@ reason. Nothing here is an oversight — ask and any row can be opened up later.
 | Its four fallback sentences | `We couldn't build your Muse…` | Which one appears depends on backend behaviour, so wording you set would surface unpredictably or never |
 | Upload-failed / photos-failed | `We couldn't send your photos…` | **Never rendered.** Handed to your `onError` callback — your app decides what to show |
 | — | — | — |
-| *(Not excluded, but special:)* `pickerPage.headingTitle` and `topUpPage.headingTitle` | `Pick at least 5 photos of you.` · `One more — a side photo.` | These two are **generated** — they name a count and an angle. Leave them out and that behaviour is untouched; set them and you get a fixed sentence. See §7.3 |
+| Accepted, not shown | `landingPage` · `capturePage` · `pickerPage.headingTitle`, `subHeadingTitle`, `buttonText`, `takePhotoButtonText`, `scanning*`, `picks*`, `picked*`, `lockedPickNotice` | Their screens are behind switches that are off (`SHOW_LANDING`, `PICKER_PER_TYPE`, `RING_SCAN_PROGRESS`, `PICKS_ROW_ENABLED`, `LOCK_PRESELECTED_BODY`). Still read, so an older config does not warn |
+| *(Not excluded, but special:)* `pickerPage.headingTitle` and `topUpCameraPage.headingTitle` | `Pick at least 5 photos of you.` · `One more — a side photo.` | These two are **generated** — they name a count and an angle. Leave them out and that behaviour is untouched; set them and you get a fixed sentence. See §7.3 |
 | Confirmed-selection screen | `Your photos are selected.` · `Edit selection` | **Unreachable.** `setPhase("complete")` is never called — §7.8 decision 3 |
 
 ---
@@ -644,9 +707,10 @@ reason. Nothing here is an oversight — ask and any row can be opened up later.
 Copy it, delete the lines you don't want to change, keep the rest.
 Every value below is verified against the code as it stands today.
 
-`pickerPage.headingTitle` and `topUpPage.headingTitle` are **deliberately not listed** —
-they have no fixed default. Add either one only if you want to replace a generated
-sentence with your own. See §4.
+`pickerPage.headingTitle`, `topUpCameraPage.headingTitle` and the per-type camera names
+are **deliberately not listed** — they have no fixed default. Add one only if you want to
+replace a generated sentence with your own. See §4. Names that are accepted but not shown
+(§5) are left out too.
 
 ```json
 {
@@ -662,9 +726,6 @@ sentence with your own. See §4.
         "openSettingsButton": "Open Settings",
         "cameraStartingButton": "Starting camera…",
         "switchCameraText": "Switch camera"
-      },
-      "landingPage": {
-        "buttonText": "Discover on you"
       },
       "introPage": {
         "headingTitle": "Create your Muse.",
@@ -712,36 +773,29 @@ sentence with your own. See §4.
         "progressPostText": ""
       },
       "pickerPage": {
-        "subHeadingTitle": "Albums › People & Pets has all your photos of you in one place.",
-        "buttonText": "Build my Muse",
-        "takePhotoButtonText": "Take it now",
         "loadMoreButtonText": "Load more photos",
         "loadingMoreButtonText": "Looking…",
-        "scanningHeadingTitle": "Finding your photos.",
-        "scanningSubHeadingTitle": "Picking opens once the search is done.",
-        "scanningStatusText": "Still looking for more photos of you…",
-        "scanningStatusPostText": "",
-        "scanningFinishingText": "Checking the photos found…",
-        "scanningPreparingText": "Preparing your photo library…",
+        "searchMoreButtonText": "Search more photos",
+        "searchingMoreButtonText": "Searching…",
+        "addMenuLabel": "Add a photo",
+        "addMenuAddPhotos": "Choose from camera roll",
+        "addMenuTakePhoto": "Take it now",
         "limitReachedText": "That's as many photos as we can take.",
-        "picksChoosingTitle": "Picking for you…",
-        "picksTitle": "Picked for you",
-        "pickedSubHeadingTitle": "The clearest photos of you we found. Your front and side photos stay; tap the selfie to swap it.",
-        "pickedPartialSubHeadingTitle": "We found {found} of {needed}. Still needed: {missing} — take it now, or pick one from the grid.",
-        "lockedPickNotice": "We keep this one — it's the clearest {shot} photo we found."
+        "stepLabel": "{index} of 3",
+        "nextButtonText": "Next",
+        "continueButtonText": "Continue",
+        "selfieStepHeadingTitle": "The clearest selfie is chosen.",
+        "selfieStepSubHeadingTitle": "Swap it if another shows your face better.",
+        "frontStepHeadingTitle": "Your best full body photos.",
+        "frontStepSubHeadingTitle": "Swap any for one in fitted clothes that shows your whole body.",
+        "sideStepHeadingTitle": "Check these are you.",
+        "sideStepSubHeadingTitle": "Swap any for one that shows your whole body from the side."
       },
-      "capturePage": {
-        "headingTitle": "We need a few more photos.",
-        "subHeadingTitle": "We couldn't find enough clear, full-length photos of you. Take the rest now.",
-        "buttonText": "Take new photos",
-        "countingButtonText": "Get into position…",
-        "limitedHeadingTitle": "These don't match your selfie.",
-        "limitedSubHeadingTitle": "Choose different photos of you, or take new ones now."
-      },
-      "topUpPage": {
+      "topUpCameraPage": {
         "subHeadingTitle": "Prop your phone up and stand back so we can see your feet.",
         "subHeadingTitleSelfie": "Hold the phone up and look at the camera.",
         "buttonText": "Take photo",
+        "countingButtonText": "Get into position…",
         "checkingButton": "Checking…",
         "gotOneHeading": "Got a {shot}. One more {shot}.",
         "nextHeading": "Now a {shot} photo."
@@ -845,7 +899,7 @@ today and stay that way unless a host overrides them:
 | Key | Generated by |
 |---|---|
 | `pickerPage.headingTitle` | `` `Pick at least ${MIN_SELECTION} photos of you.` `` |
-| `topUpPage.headingTitle` | `` `One more — a ${label.toLowerCase()} photo.` `` |
+| `topUpCameraPage.headingTitle` | `` `One more — a ${label.toLowerCase()} photo.` `` (per type: `selfieHeadingTitle`, `frontHeadingTitle`, `sideHeadingTitle`; the button likewise `selfieButtonText` …, falling back to `buttonText`) |
 
 They carry **no entry in `GALLERY_COPY_DEFAULTS`**. The call site keeps its existing
 expression as the fallback:
@@ -919,7 +973,7 @@ deliberately: the config is read and edited far more often than the call sites a
 - [ ] A Muse build failure carrying a server message → the server's sentence shows, not `failedSubHeadingTitle`
 - [ ] Refuse photo access → `libraryBlockedPage` overrides take effect
 - [ ] Omit `pickerPage.headingTitle` → the count still tracks `MIN_SELECTION`; set it → the fixed sentence shows
-- [ ] Omit `topUpPage.headingTitle` → the angle is still named; set it → the fixed sentence shows for every angle
+- [ ] Omit `topUpCameraPage.headingTitle` → the angle is still named; set it → the fixed sentence shows for every angle
 - [ ] Same override works through the native `RENDER_COMPONENT` JSON
 - [ ] `Onboarding`, `FaceScan`, `BodyScan`, `FocalLength`, `Educational` unchanged
 

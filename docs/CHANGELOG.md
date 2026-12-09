@@ -20,6 +20,26 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.42] — 2026-12-09
+
+### Mobile
+
+- **Guide group renamed.** `typeGuidePage` is now `photoTypeGuidePage`, both
+  the text group under `content.galleryPick` and the root image block
+  (`goodPhoto`, `badPhoto`). The old name is still read as the new one
+  (`TOPUP_PAGE_ALIAS`).
+- **Camera text per type.** The "Take it now" camera's group is now
+  `topUpCameraPage` (`topUpPage` is still read as it, `TOPUP_PAGE_ALIAS`). New
+  names with no default: `selfieHeadingTitle`, `frontHeadingTitle`,
+  `sideHeadingTitle` for the opening heading, and `selfieButtonText`,
+  `frontButtonText`, `sideButtonText` for the button; unset, the generated
+  heading and `buttonText` show as before (`TOPUP_COPY_PER_TYPE`). The
+  countdown label is `topUpCameraPage.countingButtonText`, no longer read from
+  `capturePage`.
+- **Docs:** the text groups and names that are accepted but not shown in the
+  current build are listed as such (`landingPage`, `capturePage`, the one-grid
+  and old scanning names in `pickerPage`).
+
 ## [1.3.41] — 2026-12-08
 
 ### Mobile

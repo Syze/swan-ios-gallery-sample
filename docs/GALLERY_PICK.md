@@ -115,7 +115,7 @@ Intro ─> Gender* ─> Height** ─> How it works ─> Selfie ─> Selfies (1 o
    *Take it now — front* until the type has what it needs. With no
    match at all the user walks the three guides in turn: selfie, front, side.
    While the scan still runs an empty screen shows the progress bar, never the
-   guide. Text keys `typeGuidePage`.
+   guide. Text keys `photoTypeGuidePage`.
 10. **Load more photos** — shown only when the user granted **limited** photo
    access, on every screen and on a guide. It reopens the iOS picker so they
    can share more; the host reports what was added and the scan runs again,
@@ -1029,9 +1029,8 @@ The groups, in the order the user meets them:
 | `selfiePage` | The reference selfie |
 | `searchingPage` | Shown while your app scans |
 | `pickerPage` | The photo grid, and the three per-type screens |
-| `typeGuidePage` | A photo type the search did not find: the examples and the camera button |
-| `capturePage` | The five-shot camera fallback (off with `PICKER_PER_TYPE`) |
-| `topUpPage` | The "Take it now" camera, several shots per visit |
+| `photoTypeGuidePage` | A photo type the search did not find: the examples and the camera button. `typeGuidePage`, its name before 1.3.42, is still read as this group |
+| `topUpCameraPage` | The "Take it now" camera, several shots per visit. `topUpPage`, its name before 1.3.42, is still read as this group |
 | `buildingPage` | Shown while the Muse builds |
 | `previewPage` | The finished carousel |
 | `failedPage` | Upload interrupted, and build failed |
@@ -1045,6 +1044,19 @@ exactly this case, which on device reaches you through `WEB_LOG`.
 
 Structural labels (the coverage chips, height units), live counters and anything
 the backend writes are not overridable.
+
+The groups and names below are **accepted but not shown** in the current build, so
+setting them changes nothing on screen. They stay in the component for the switches
+that bring their screens back.
+
+| Accepted, not shown | Why |
+|---|---|
+| `landingPage` | The landing screen is off (`SHOW_LANDING`); the flow opens on the intro |
+| `capturePage` | The five-shot camera fallback is off (`PICKER_PER_TYPE`); a type with no match shows its guide |
+| `pickerPage.headingTitle`, `subHeadingTitle`, `buttonText`, `takePhotoButtonText` | The one-grid picker; the per-type screens use the `*Step*` names, `nextButtonText`, `continueButtonText` and the plus menu |
+| `pickerPage.scanning*` | The ring carries the scan (`RING_SCAN_PROGRESS`); the old scan heading and footer lines are not rendered |
+| `pickerPage.picks*`, `picked*`, `lockedPickNotice` | The "Picked for you" row (`PICKS_ROW_ENABLED`) and locked picks (`LOCK_PRESELECTED_BODY`) are off |
+| `searchingPage.progressPostText` | Empty by default; shows after the count if set |
 
 ---
 
@@ -1200,6 +1212,21 @@ Every release has its own address, for example
 - **The page reports its version** in the `WEB_READY` message (`version`), and the
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
+
+### 1.3.42 — 9 December 2026
+
+**Controller:** no update needed.
+
+**Flow**
+
+- Two text groups renamed, the old names still read: the "Take it now"
+  camera's is `topUpCameraPage` (was `topUpPage`), the guide's is
+  `photoTypeGuidePage` (was `typeGuidePage`), as is the root image block
+  `config.photoTypeGuidePage`. The camera's opening heading and button can be
+  set per type (`selfieHeadingTitle`, `frontButtonText`, …); unset, the shared
+  ones show. `countingButtonText` moved into it from `capturePage`.
+- The text doc lists which groups and names are accepted but not shown in the
+  current build.
 
 ### 1.3.41 — 8 December 2026
 
