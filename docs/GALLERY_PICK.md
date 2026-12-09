@@ -1214,7 +1214,7 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
-### Unreleased
+### 1.3.43
 
 **Controller:** no update needed. The matching selfie arrives as a 9:16 frame
 instead of a square one.

@@ -20,7 +20,7 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.43] — 2026-12-09
 
 ### Mobile
 
