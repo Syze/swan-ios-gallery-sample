@@ -973,8 +973,8 @@ anything you leave out keeps the gallery's own styling.
     },
     "heading":    { "headingColor": "#101828", "headingFontFamily": "…", "headingFontSize": "26px", "headingFontWeight": "700" },
     "subheading": { "subheadingColor": "#475467", "subheadingFontFamily": "…", "subheadingFontSize": "13px", "subheadingFontWeight": "500" },
-    "button":     { "buttonBackground": "#101828", "buttonTextColor": "#FFFFFF", "buttonFontSize": "15px",
-                    "buttonFontFamily": "…", "buttonBorderRadius": "14px",
+    "button":     { "buttonBackground": "#101828", "buttonTextColor": "#FFFFFF", "buttonFontSize": "16px",
+                    "buttonFontWeight": "600", "buttonFontFamily": "…", "buttonBorderRadius": "14px",
                     "buttonDisabledBackground": "#B0A6C4", "buttonDisabledTextColor": "#FFF3F8" }
   },
   "logo": "https://…/logo.svg",
@@ -987,7 +987,7 @@ anything you leave out keeps the gallery's own styling.
 |---|---|
 | `style.base` | Page background, body text, the base font, and the three brand colours |
 | `style.heading` / `style.subheading` | The two text levels on every screen |
-| `style.button` | Primary buttons, including their **disabled** state — the Build button spends most of its life disabled, so set those two |
+| `style.button` | Primary buttons, including their **disabled** state — the Build button spends most of its life disabled, so set those two. Left out, buttons are 16px semi-bold (`buttonFontSize` `"16px"`, `buttonFontWeight` `"600"`), as on the design; the picker's bottom-bar button stays 15px |
 | `logo` | Shown in the flow's header |
 | `appName` | Written into the camera-off and photo-access-off guides ("Search for {appName} in Settings") and drawn into their Settings mock. Send the app's Home Screen name. Defaults to "this app" |
 | `platform` | `"ios"` or `"android"`. Picks the permission guides' wording and drawings, and is sent as the build's `requestSource` and on every analytics event. Optional: left out, the page reads the bridge it finds (`webkit.messageHandlers.swanBridge` is iOS, `window.swanBridge` is Android), then the user agent, and assumes iOS |
@@ -1057,6 +1057,7 @@ that bring their screens back.
 | `pickerPage.scanning*` | The ring carries the scan (`RING_SCAN_PROGRESS`); the old scan heading and footer lines are not rendered |
 | `pickerPage.picks*`, `picked*`, `lockedPickNotice` | The "Picked for you" row (`PICKS_ROW_ENABLED`) and locked picks (`LOCK_PRESELECTED_BODY`) are off |
 | `searchingPage.progressPostText` | Empty by default; shows after the count if set |
+| `selfiePage.captionText`, `guidePosition`, `guidePerfect` | The full-screen selfie's pill has its own lines (`captionFaceCamera`, `captionHoldStill`, …) |
 
 ---
 
@@ -1212,6 +1213,29 @@ Every release has its own address, for example
 - **The page reports its version** in the `WEB_READY` message (`version`), and the
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
+
+### Unreleased
+
+**Controller:** no update needed. The matching selfie arrives as a 9:16 frame
+instead of a square one.
+
+**Flow**
+
+- Screens to the design: a full-screen selfie camera that takes the photo on
+  its own once the face holds (a shutter only when the guide cannot start),
+  the gender and height screens with their heading in the middle, a taller
+  ruler and a pill unit toggle, gradient progress rings, empty circles on
+  pickable photos, "Build" on the last screen. The powered-by, slide hint and
+  footer, height subheading and guide footer lines are empty by default;
+  buttons default to 16 px semi-bold (`style.button.buttonFontWeight`).
+- The selfie camera streams 9:16 for the full-screen preview, so the face sits
+  in the guide at the old distance (`SELFIE_STREAM_TALL`); the automatic shot
+  waits for its two silent frames, so three frames reach the host every time.
+- The per-type screens keep their heading and line whatever is ticked
+  (`STEP_SHORT_HEADING` off).
+- The selfie's caption pill says "Preparing face guide…" while the guide
+  loads, and the guide-unavailable line when the shutter is shown instead
+  (`SELFIE_CAPTION_STATES`).
 
 ### 1.3.42 — 9 December 2026
 

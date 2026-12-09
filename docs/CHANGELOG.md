@@ -20,6 +20,50 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [Unreleased]
+
+### Mobile
+
+- **Screens to the design.** The selfie is a full-screen camera: round back
+  and help buttons, thin lines across the view that open around the face and
+  light up when it fits, one caption pill ("Face the camera", "Hold still",
+  "Got it"), and no button: the photo is taken on its own once the face has
+  held for a second and a half, with a white flash before the next screen. A
+  round shutter appears only when the face guide cannot start. The gender and
+  height screens put their heading in the middle with their content; the
+  ruler is taller with feet-and-inches labels, the unit toggle is a pill, and
+  an out-of-range height replaces the button with the message. Every progress
+  ring runs from a light tint to the brand colour. The per-type screens show
+  an empty circle on each photo that can still be picked, a fixed line above
+  the bottom bar, "Build" on the last screen, and "Looking for photos of you on
+  your iPhone" while a type is still empty during the search.
+- **Copy and style defaults.** The powered-by line, the intro slides' hint and
+  footer, the height subheading and the guide screens' footer are empty by
+  default; the privacy line no longer shows under the gender and height
+  buttons, nor the not-uploaded line under the Muse preview's Done. New keys:
+  `selfiePage.captionFaceCamera`, `captionHoldStill`, `captionGotIt`,
+  `helpLabel`; `pickerPage.footerText`. Buttons default to 16 px semi-bold:
+  a host that set only `buttonFontSize` keeps its size and gets the new weight
+  (`style.button.buttonFontWeight` sets it).
+- **Selfie camera in 9:16.** The full-screen selfie asked the camera for a
+  square stream, of which a tall screen showed only a strip, about 2.2×
+  zoomed, so the guide asked everyone to move farther. It now asks for 9:16,
+  which covers the screen with little crop and the same horizontal field of
+  view; the stored selfie is 9:16, whole frame (`SELFIE_STREAM_TALL`).
+- **Three frames every time.** The automatic shot now waits for the two silent
+  frames as well as the hold, up to 3 seconds, so the host always gets three
+  (`KYC_GALLERY_AUTO_CAPTURE_WAITS_FRAMES`). Leaving the screen during the
+  "Got it" moment no longer hands the photo back.
+- **Steady headings on the per-type screens.** Unticking a photo no longer
+  swaps the heading for "One more … would help" and drops the line under it;
+  the screen keeps its heading whatever is ticked (`STEP_SHORT_HEADING` off).
+- **The selfie pill names the wait.** "Preparing face guide…" while the
+  guide's model loads, and the guide-unavailable line once the shutter button
+  is shown instead; before, both read "Face the camera" with nothing able to
+  take the photo (`SELFIE_CAPTION_STATES`; keys `selfiePage.guidePreparingCaption`,
+  `guideUnavailableCaption`).
+- An empty `common.privacyNote` hides the line wherever it would show.
+
 ## [1.3.42] — 2026-12-09
 
 ### Mobile

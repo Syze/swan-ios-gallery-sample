@@ -129,9 +129,9 @@ Change once, changes everywhere.
 
 | Name | Current text |
 |---|---|
-| `poweredBy` | Powered by Swan |
-| `privacyNote` | Nothing leaves your phone until you approve it. |
-| `notUploadedNote` | Your photos haven't been uploaded. |
+| `poweredBy` | *(empty, hidden — set text, e.g. "Powered by Swan", to show it under each screen's footer)* |
+| `privacyNote` | Nothing leaves your phone until you approve it. *(under the camera screens' button and the permission guides; empty hides it)* |
+| `notUploadedNote` | Your photos haven't been uploaded. *(the picker's footer, the camera-blocked and failed screens; no longer under the Muse preview's Done — same switch)* |
 | `keepAppOpenNote` | Keep the app open while this runs. |
 | `tryAgainButton` | Try again |
 | `retryButton` | Retry |
@@ -159,7 +159,7 @@ The drawer that slides up over the landing screen.
 | Name | Current text |
 |---|---|
 | `headingTitle` | Create your Muse. |
-| `subHeadingTitle` | Take a selfie & pick a few photos. We measure you & build your twin. Then see anything, in your size, on you. |
+| `subHeadingTitle` | Take a selfie and pick a few photos. We measure you and build your twin, so you can see anything in your size, on you. |
 | `buttonText` | Start |
 | `footerText` | About a minute. Nothing leaves your phone until you approve it. |
 
@@ -179,7 +179,6 @@ chosen.
 │ [     Womenswear     ] ←──┼── womensButton
 │ [      Menswear      ] ←──┼── mensButton
 │ [      Continue      ] ←──┼── buttonText
-│ Nothing leaves your... ←──┼── common.privacyNote
 └───────────────────────────┘
 ```
 
@@ -202,19 +201,18 @@ same either way.
 ```
 ┌───────────────────────────┐
 │ How tall are you?      ←──┼── headingTitle
-│ It anchors the meas... ←──┼── subHeadingTitle
+│ (subtitle, hidden)     ←──┼── subHeadingTitle
 │        172 cm             │
 │   ▏▎▍▌▋▊▉█▉▊▋▌▍▎▏      │
-│ [Centimetres][Feet & in]  │  (not editable — see §5)
+│     ( ft, in | cm )       │  (not editable — see §5)
 │ [      Continue      ] ←──┼── buttonText
-│ Nothing leaves your... ←──┼── common.privacyNote
 └───────────────────────────┘
 ```
 
 | Name | Current text |
 |---|---|
 | `headingTitle` | How tall are you? |
-| `subHeadingTitle` | It anchors the measurements we take from your photos. |
+| `subHeadingTitle` | *(empty, hidden)* |
 | `buttonText` | Continue |
 
 ---
@@ -235,8 +233,8 @@ swipes through (or taps the dots); the button stays off until the last slide.
 │   ▢ ▢ ▢                   │
 │       • ○ ○ ○ ○           │  (page dots)
 │ [      Continue      ] ←──┼── buttonText (off until slide 5)
-│ Swipe to see how it... ←──┼── swipeHintText (slides 1–4)
-│                        ←──┼── footerText (slide 5)
+│ (empty, hidden)        ←──┼── swipeHintText (slides 1–4)
+│ (empty, hidden)        ←──┼── footerText (slide 5)
 └───────────────────────────┘
 ```
 
@@ -247,10 +245,10 @@ swipes through (or taps the dots); the button stays off until the last slide.
 | `slide3Text` | Screenshots and private photos are never looked at. |
 | `slide4Text` | Your selfie finds the photos of you, on your iPhone. *(Android: "on your phone.")* |
 | `slide5Text` | You choose which to use. Only those are sent. |
-| `swipeHintText` | Swipe to see how it works. |
+| `swipeHintText` | *(empty, hidden — under the button on slides 1–4)* |
 | `dotLabelText` | Slide {n} of {count} *(read out by screen readers for each dot)* |
 | `buttonText` | Continue |
-| `footerText` | Your phone will ask you to allow photo access next. |
+| `footerText` | *(empty, hidden — under the button on the last slide)* |
 
 #### Slide text and photos — `config.libraryIntroPage`
 
@@ -294,29 +292,31 @@ only what you want to change:
 
 ```
 ┌───────────────────────────┐
-│ First, a quick selfie. ←──┼── headingTitle
-│ It stays on your phone.←──┼── subHeadingTitle
-│ ┌───────────────────────┐ │
-│ │ Move closer        ←──┼─┼── guide* (one at a time, over the oval)
-│ │     ╭─────╮           │ │
-│ │     │     │           │ │
-│ │     ╰─────╯           │ │
-│ │ Position your face ←──┼─┼── captionText (no guide)
-│ └───────────────────────┘ │
-│ [   Use this photo   ] ←──┼── buttonText
-│ Your selfie is used... ←──┼── footerText
-│ Next, your phone will..←──┼── permissionText
+│ (←)                  (?)  │  ? opens a card with subHeadingTitle,
+│ ═════════════════════════ │    footerText and permissionText
+│ ════════╭─────╮══════════ │  the camera fills the screen; lines
+│ ════════│     │══════════ │  open around the face and light up
+│ ════════╰─────╯══════════ │  when it fits
+│   ( ⛶  Face the camera )←─┼── captionFaceCamera / guide* / captionHoldStill / captionGotIt
 └───────────────────────────┘
 ```
 
-The preview carries a face guide: an oval, dimmed outside, with one hint at a
-time above it. The outline turns green and the button enables when the face sits
-inside the oval. While the guide loads, `guidePreparingCaption` shows under the
-preview; if it cannot start, `guideUnavailableCaption` shows instead and the
-button enables anyway. `captionText` is the plain caption when the guide is off.
+The camera fills the screen, as on the design. There is no button: once the face
+has stayed in the frame for about a second and a half, the photo is taken on its
+own. The pill says `guidePreparingCaption` while the face guide loads (nothing can
+take the photo yet), `captionFaceCamera` until the face is found, the matching
+`guide*` hint while it needs moving (closer, farther, to the centre, more light,
+whole face), `captionHoldStill` once it fits and `captionGotIt` when the photo is
+taken. If the guide cannot start, the pill reads `guideUnavailableCaption` and the
+shutter button appears.
 
-In a dark room the mask around the oval turns white to light the face, and
-`guideLowLight` replaces the framing hints until the face fits.
+`headingTitle` is not shown; it names the screen for screen readers. The round ?
+button (`helpLabel`) opens a card with `subHeadingTitle`, `footerText` and
+`permissionText`, the empty ones left out. If the face guide cannot start, a round
+shutter button (named `buttonText`) appears so the photo can still be taken.
+
+In a dark room the area around the face turns white to light it, and
+`guideLowLight` shows until the face fits.
 
 When the host sends a selfie back — no face, more than one person, or not
 looking at the camera — the user returns to this screen with the matching
@@ -324,21 +324,25 @@ looking at the camera — the user returns to this screen with the matching
 
 | Name | Current text |
 |---|---|
-| `headingTitle` | First, a quick selfie. |
+| `headingTitle` | First, a quick selfie. (screen readers only) |
 | `subHeadingTitle` | It stays on your phone. It only checks that the photos you pick are of you. |
-| `buttonText` | Use this photo |
-| `captionText` | Position your face in the frame |
+| `buttonText` | Use this photo (name of the shutter, shown only without the face guide) |
+| `captionText` | Position your face in the frame *(accepted, not shown: the pill has its own lines above)* |
+| `captionFaceCamera` | Face the camera |
+| `captionHoldStill` | Hold still |
+| `captionGotIt` | Got it |
+| `helpLabel` | Help (the ? button's name and the help card's) |
 | `footerText` | Your selfie is used only to find your photos. |
 | `permissionText` | Next, your phone will ask about photo access. Allow Full Access so we can find your pictures — nothing leaves your phone until you approve it. |
 | `guidePreparingCaption` | Preparing face guide… |
 | `guideUnavailableCaption` | Position your face in the frame and look straight at the camera |
-| `guidePosition` | Position your whole face inside the oval |
+| `guidePosition` | Position your whole face inside the oval *(accepted, not shown: the pill reads `captionFaceCamera` then)* |
 | `guideLowLight` | Not enough light. Turn towards a lamp or window. |
 | `guideCloser` | Move closer |
 | `guideFarther` | Move farther away |
 | `guideCenter` | Move your face to the center |
 | `guideFitWholeFace` | Fit your whole face inside the oval |
-| `guidePerfect` | Perfect! Hold still |
+| `guidePerfect` | Perfect! Hold still *(accepted, not shown: the pill reads `captionHoldStill` then)* |
 | `retakeNoFace` | We couldn’t see a face in that photo. Try again in better light. |
 | `retakeSeveralFaces` | Only you should be in the selfie. Try again on your own. |
 | `retakeNotFrontal` | Look straight at the camera and try again. |
@@ -388,8 +392,8 @@ its `of` come from the scan and stay as they are; an empty piece leaves no extra
 | `takePhotoButtonText` | Take it now |
 | `loadMoreButtonText` | Load more photos |
 | `loadingMoreButtonText` | Looking… |
-| `scanningHeadingTitle` | Finding your photos. |
-| `scanningSubHeadingTitle` | Picking opens once the search is done. |
+| `scanningHeadingTitle` | Looking for photos of you on your iPhone. (Android: *on your phone*; also the heading of a per-type screen that has no photos yet) |
+| `scanningSubHeadingTitle` | *(empty, hidden)* |
 | `scanningStatusText` | Still looking for more photos of you… |
 | `scanningStatusPostText` | (empty) |
 | `scanningFinishingText` | Checking the photos found… (replaces the count once every photo is counted and the scan is still finishing) |
@@ -434,7 +438,11 @@ names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 |---|---|
 | `stepLabel` | {index} of 3 (over the heading; `{index}` is 1, 2 or 3) |
 | `nextButtonText` | Next (the same button reads `takePhotoButtonText` + " — " + the type, e.g. *Take it now — front*, while the type is short after the search) |
-| `continueButtonText` | Continue (the last screen's button; starts the build) |
+| `continueButtonText` | Build (the last screen's button; starts the build) |
+| `footerText` | Only the photos you select leave your phone. (above the bottom bar) |
+| `selfieStepShortHeadingTitle` | One more selfie would help. (heading once the search is done and the type is still short) |
+| `frontStepShortHeadingTitle` | One more full length photo would help. |
+| `sideStepShortHeadingTitle` | One more side view would help. |
 | `selfieStepHeadingTitle` | The clearest selfie is chosen. |
 | `selfieStepSubHeadingTitle` | Swap it if another shows your face better. |
 | `frontStepHeadingTitle` | Your best full body photos. |
@@ -475,7 +483,7 @@ are optional: left empty (the default) they are not shown.
 │ (line)                 ←──┼── sideLineText (empty: hidden)
 │                           │
 │ [        Next         ]←──┼── sideButtonText
-│ We only see the photos ←──┼── footerText
+│ (empty, hidden)        ←──┼── footerText
 └───────────────────────────┘
 ```
 
@@ -493,7 +501,7 @@ are optional: left empty (the default) they are not shown.
 | `sideSubHeadingTitle` | *(empty, hidden)* |
 | `sideLineText` | *(empty, hidden)* |
 | `sideButtonText` | Next |
-| `footerText` | We only see the photos you choose. |
+| `footerText` | *(empty, hidden — under the button; set text to show it)* |
 
 #### Screen text and photos — `config.photoTypeGuidePage`
 
@@ -685,7 +693,7 @@ reason. Nothing here is an oversight — ask and any row can be opened up later.
 
 | What stays | Example | Why |
 |---|---|---|
-| Structural labels & live values | `Centimetres` · `Front 1/2` · `Looking through your photos… 12 of 340` · the countdown `6` | Layout-sensitive or generated at runtime, not brand copy |
+| Structural labels & live values | `cm` · `ft, in` · `Front 1/2` · `Looking through your photos… 12 of 340` · the countdown `6` | Layout-sensitive or generated at runtime, not brand copy |
 | Capture step labels & captions | `Front` · `Head to toe, facing the camera` | Tied to the shot keys the flow scores against |
 | Wrong-shot notices | `That looks like a side. We need a front.` | Assembled from the capture step labels above |
 | Screen-reader labels | `Photo 3` · `Go back` · `Camera preview` | Not visible text |
@@ -717,7 +725,7 @@ replace a generated sentence with your own. See §4. Names that are accepted but
   "content": {
     "galleryPick": {
       "common": {
-        "poweredBy": "Powered by Swan",
+        "poweredBy": "",
         "privacyNote": "Nothing leaves your phone until you approve it.",
         "notUploadedNote": "Your photos haven't been uploaded.",
         "keepAppOpenNote": "Keep the app open while this runs.",
@@ -729,7 +737,7 @@ replace a generated sentence with your own. See §4. Names that are accepted but
       },
       "introPage": {
         "headingTitle": "Create your Muse.",
-        "subHeadingTitle": "Take a selfie & pick a few photos. We measure you & build your twin. Then see anything, in your size, on you.",
+        "subHeadingTitle": "Take a selfie and pick a few photos. We measure you and build your twin, so you can see anything in your size, on you.",
         "buttonText": "Start",
         "footerText": "About a minute. Nothing leaves your phone until you approve it."
       },
@@ -742,7 +750,7 @@ replace a generated sentence with your own. See §4. Names that are accepted but
       },
       "heightPage": {
         "headingTitle": "How tall are you?",
-        "subHeadingTitle": "It anchors the measurements we take from your photos.",
+        "subHeadingTitle": "",
         "buttonText": "Continue"
       },
       "selfiePage": {
@@ -783,7 +791,11 @@ replace a generated sentence with your own. See §4. Names that are accepted but
         "limitReachedText": "That's as many photos as we can take.",
         "stepLabel": "{index} of 3",
         "nextButtonText": "Next",
-        "continueButtonText": "Continue",
+        "continueButtonText": "Build",
+        "footerText": "Only the photos you select leave your phone.",
+        "selfieStepShortHeadingTitle": "One more selfie would help.",
+        "frontStepShortHeadingTitle": "One more full length photo would help.",
+        "sideStepShortHeadingTitle": "One more side view would help.",
         "selfieStepHeadingTitle": "The clearest selfie is chosen.",
         "selfieStepSubHeadingTitle": "Swap it if another shows your face better.",
         "frontStepHeadingTitle": "Your best full body photos.",
