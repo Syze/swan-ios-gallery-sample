@@ -149,7 +149,11 @@ Every step of finding and filtering photos is on the device:
    0 to 1: Tier A at 0.60, usable down to 0.45. A body under 400 px tall,
    blurred, a quarter or more under objects, or in a loose outfit is not
    usable; one whose torso width could not be read keeps its T but gets no
-   tier, so it is never pre-selected (`torsoUnreadNoTier`). A true profile,
+   tier, so it is never pre-selected (`torsoUnreadNoTier`); so does one that
+   sits (`sittingNoTier`), read first from the flat joints and, for a photo
+   about to get a tier, from Vision's 3D body pose, where a thigh swung past
+   55° from the torso line or a knee bent under 55° means sitting whatever
+   the camera angle (`sittingDepthEnabled`). A true profile,
    with the shoulders on one spot, reads its torso from the body's depth
    instead, the arm included, against a fitted body's depth
    (`profileTorsoReadEnabled`, `profileTorsoDepth`), so a 90° side can be

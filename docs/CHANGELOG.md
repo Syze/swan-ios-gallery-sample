@@ -20,6 +20,60 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [1.3.44] — 2026-12-10
+
+### Mobile
+
+- **Seated photos read in depth (controller).** A front or side the flat joint
+  rule read as standing, about to get a tier, gets a second look from Vision's
+  3D body pose: a thigh swung more than 55° from the line down the torso, or a
+  knee bent tighter than 55°, means sitting and the photo gets no tier, so it
+  is never pre-selected and, with `HIDE_UNUSABLE_TILES`, not shown. The flat
+  rule misses a seated person shot from above, or sitting high with the legs
+  hanging, since both project straight legs. Runs only on tier candidates,
+  about 150 ms each on a Mac. On 23 labelled sets (784 photos, 337 Tier A or
+  B candidates the flat rule passed): 23 lose their tier, 8 seated, 13 bent
+  over, 2 standing (`sittingDepthEnabled`, `sittingDepthKneeAngle`,
+  `sittingDepthThighAngle`; reason "sitting (depth)", readings `sittingDepth`,
+  `kneeAngleDepth`, `thighAngleDepth`).
+- **Swap on tap.** On a per-type screen whose slots are full, a tap on another
+  photo of that type swaps out the oldest hand pick and picks the tapped one,
+  which is analysed like any pick; before, the tap did nothing until a photo
+  was unticked. A type whose picks are all locked shows the "enough photos"
+  notice instead. The tiles of a full type stay live. Event `photo_swapped`
+  (`SWAP_ON_FULL`).
+- The full-access button and the plus menu's add row read "Load more"
+  (`pickerPage.searchMoreButtonText`); with limited access the row keeps
+  "Choose from camera roll" (`addMenuAddPhotos`).
+- **"Search more photos" reaches further back.** Once a pass reports no iCloud
+  photo left, the button stays and a tap asks the host for six more months
+  than the last pass, while a whole six months still fits under 36, the most
+  a host accepts. Leftovers first, then older. An empty pass is silent while
+  there is still something to try; the "nothing more" notice comes only when
+  no further six months fit and nothing is left
+  (`SEARCH_MORE_WIDENS`, `SEARCH_MORE_MONTHS_STEP`, `SEARCH_MORE_MONTHS_MAX`).
+  The host needs nothing new: it scans the window it is sent. Events
+  `search_more_tapped` gain `months` and `widened`, `load_more_started` gains
+  `monthsBack`.
+- **Page: the selfie screen's guide is easier to fill.** The face oval is wider (0.72 of the
+  screen, from 0.58) and sits a little lower, so the face fills it at a normal selfie distance
+  instead of at arm's length. The guide lines are thinner and fainter; in a dark room the area
+  around the oval goes half white instead of near-opaque, so the camera view stays visible (the
+  capture flash still lights the photo). The caption pill sits lower, just above the home
+  indicator, and keeps its old place only when the fallback shutter is on screen. The screen
+  is otherwise as before: full-screen camera, no button, the photo taken on its own once the
+  face holds in the oval. Controller update: no.
+- **Page: the camera opened for a second selfie, or for a front or side, no longer shows a
+  zoomed preview on iPhone.** The per-type camera asks for an upright 3:4 stream; iPhone
+  reports that size in the stream's settings but delivers the frames wide (1920×1440), so
+  the upright preview cropped them to about 1.8 times and the saved shot was a wide frame
+  with the face small. The page now judges the shape from the first frame itself and, when
+  it comes wide, reopens the camera once with the sides swapped, as it already did for
+  Android from the settings (`CAMERA_PORTRAIT_RETRY_ON_FRAME`; the console and host log
+  note "frames … reopening swapped"). A selfie asked for from a per-type screen or a guide
+  opens square, as the matching selfie does, which phones answer exactly
+  (`TOPUP_SELFIE_SQUARE`); fronts and sides keep 3:4. Controller update: no.
+
 ## [1.3.43] — 2026-12-09
 
 ### Mobile
@@ -250,20 +304,6 @@ onwards; those entries are kept for reference and need nothing on your side.
   at the bottom and could never be pre-selected; with the user picking by hand it only
   confused. Hidden now (`HIDE_UNUSABLE_TILES`; off shows them faded as before). Controller
   update: no.
-
-### Fixed
-
-- **Page: the camera opened for a second selfie, or for a front or side, no longer shows a
-  zoomed preview on iPhone.** The per-type camera asks for an upright 3:4 stream; iPhone
-  reports that size in the stream's settings but delivers the frames wide (1920×1440), so
-  the upright preview cropped them to about 1.8 times and the saved shot was a wide frame
-  with the face small. The page now judges the shape from the first frame itself and, when
-  it comes wide, reopens the camera once with the sides swapped, as it already did for
-  Android from the settings (`CAMERA_PORTRAIT_RETRY_ON_FRAME`; the console and host log
-  note "frames … reopening swapped"). A selfie asked for from a per-type screen or a guide
-  opens square, as the matching selfie does, which phones answer exactly
-  (`TOPUP_SELFIE_SQUARE`); fronts and sides keep 3:4. Controller update: no.
-
 ## [1.3.32] — 2026-12-07
 
 **Page and controller.** The controller update replaces `BodyScore.swift`, `FaceVision.swift`,
