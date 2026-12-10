@@ -1220,12 +1220,37 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
-### Unreleased
+### 1.3.46 — 10 December 2026
+
+**Controller:** no update needed. Two analytics events for the 1.3.45
+screens: `type_guide_tips_opened` when the (i) on a full-access guide screen
+opens the tips card, and `topup_not_picked` when a camera shot for a type
+already full is left in the grid unpicked. `native-samples/` is level with
+the reference app again (`GroupCrop.swift` and the group-crop code since
+1.3.33 were missing); a host on the reference app's files has nothing to do.
+
+### 1.3.45 — 10 December 2026
 
 **Controller:** update required: take `GalleryPhotos.swift` and
 `GalleryScan.swift` from `native-samples/`. The host keeps its per-photo
 analyses, crop boxes included, across a "Load more" pass; it used to empty them
 at every scan start, so tiles fetched again during the pass came back uncropped.
+
+**Flow**
+
+- With full photo access, a type the search left empty shows a guide screen of
+  its own, one each for the selfie, the front and the side, with the per-type
+  bar: the progress pill, the plus menu ("Load more", "Take it now") and Next.
+  The heading says none were found; its (i) opens a tips card with the type's
+  example photos and tips (`photoTypeGuidePage` keys, see the text guide).
+  Limited access keeps the guide with its camera button
+  (`FULL_ACCESS_TYPE_GUIDE`).
+- "Take it now" is on offer on a full per-type screen too; the shot lands in
+  the grid unpicked, and a tap on it swaps it in (`TAKE_WHEN_FULL`).
+- With full access, a "Load more" pass that brings no photo of the type on
+  screen says so ("We couldn't find any recent side-view images of you.
+  Please take them live."; keys `pickerPage.searchMoreNone<Type>Text`,
+  `LOAD_MORE_NONE_NOTICE`).
 
 ### 1.3.44 — 10 December 2026
 

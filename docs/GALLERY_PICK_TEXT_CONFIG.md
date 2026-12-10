@@ -451,6 +451,9 @@ names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 | `sideStepSubHeadingTitle` | Swap any for one that shows your whole body from the side. |
 | `searchMoreButtonText` | Load more (full access: iCloud photos the scan left, or six more months) |
 | `searchingMoreButtonText` | Searching… |
+| `searchMoreNoneSelfieText` | We couldn't find any recent selfies of you. Please take one live. (full access: a "Load more" pass found no selfie; shown on the selfie screen) |
+| `searchMoreNoneFrontText` | We couldn't find any recent front-view images of you. Please take them live. (same, on the front screen) |
+| `searchMoreNoneSideText` | We couldn't find any recent side-view images of you. Please take them live. (same, on the side screen) |
 | `addMenuLabel` | Add a photo (the plus menu's screen-reader name) |
 | `addMenuAddPhotos` | Choose from camera roll (the plus menu's add row with limited access; with full access the row reads `searchMoreButtonText`) |
 | `addMenuTakePhoto` | Take it now |
@@ -502,6 +505,40 @@ are optional: left empty (the default) they are not shown.
 | `sideLineText` | *(empty, hidden)* |
 | `sideButtonText` | Next |
 | `footerText` | *(empty, hidden — under the button; set text to show it)* |
+
+The table above is the guide with **limited** photo access. With **full** access the same
+group carries this screen instead: a heading with an (i) button, two loading boxes, and the
+picker's bottom bar. The (i) opens a card just under it with that type's example photos and tips; a tap
+outside it closes it.
+
+```
+┌───────────────────────────┐
+│ We couldn't find side  ←──┼── sideNotFoundHeadingTitle
+│ images of you. (i)     ←──┼── (i): tipsButtonLabel, read out
+│ Load more images by... ←──┼── notFoundSubHeadingTitle
+│ ┌────────┐  ┌────────┐    │
+│ │ ░░░░░░ │  │ ░░░░░░ │    │  (loading boxes)
+│ └────────┘  └────────┘    │
+│ (◔ 67%) (+) [  Build  ]   │
+└───────────────────────────┘
+  card under (i):  From the side ←── sideTipsTitle
+           [✓ photo] [✕ photo]
+           • Side on       ←── sideTip1 … sideTip4 (empty: left out)
+```
+
+| Name | Current text |
+|---|---|
+| `selfieNotFoundHeadingTitle` | We couldn't find selfies of you. |
+| `frontNotFoundHeadingTitle` | We couldn't find full length images of you. |
+| `sideNotFoundHeadingTitle` | We couldn't find side images of you. |
+| `notFoundSubHeadingTitle` | Load more images by tapping the + button below or take one live. |
+| `tipsButtonLabel` | Photo tips *(read out only)* |
+| `selfieTipsTitle` | Selfie |
+| `selfieTip1`–`selfieTip4` | Just you · Full face visible, nothing covering it · Good light · Looking at the camera |
+| `frontTipsTitle` | Facing the camera |
+| `frontTip1`–`frontTip4` | Full length, feet in image · Fitted clothes, nothing baggy · Nothing in front of you · Just you |
+| `sideTipsTitle` | From the side |
+| `sideTip1`–`sideTip4` | Side on · Full length, feet in shot · Fitted clothes, nothing baggy · *(empty)* |
 
 #### Screen text and photos — `config.photoTypeGuidePage`
 
@@ -785,6 +822,9 @@ replace a generated sentence with your own. See §4. Names that are accepted but
         "loadingMoreButtonText": "Looking…",
         "searchMoreButtonText": "Load more",
         "searchingMoreButtonText": "Searching…",
+        "searchMoreNoneSelfieText": "We couldn't find any recent selfies of you. Please take one live.",
+        "searchMoreNoneFrontText": "We couldn't find any recent front-view images of you. Please take them live.",
+        "searchMoreNoneSideText": "We couldn't find any recent side-view images of you. Please take them live.",
         "addMenuLabel": "Add a photo",
         "addMenuAddPhotos": "Choose from camera roll",
         "addMenuTakePhoto": "Take it now",

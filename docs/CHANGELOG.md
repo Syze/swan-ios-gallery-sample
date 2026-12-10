@@ -20,7 +20,22 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.46] — 2026-12-10
+
+### Mobile
+
+- **Page: two events for 1.3.45's screens.** `type_guide_tips_opened` (`step`)
+  when the (i) on a full-access guide screen opens the tips card, once per
+  open; `topup_not_picked` (`shot`, `step`) when a camera shot for a type
+  already full is left in the grid unpicked. `type_guide_shown` fires as
+  before, with `limited` false on the full-access screen. Controller update: no.
+- **`native-samples/` brought level with the reference app.** `GroupCrop.swift`
+  and the group-crop code in FaceVision, LibraryScan, ScanStore, GallerySettings
+  and the controller (1.3.33 on) had never been copied in, nor the environment
+  members the scan report reads. A controller built from the folder compiles
+  again; a host already on the reference app's files has nothing to do.
+
+## [1.3.45] — 2026-12-10
 
 ### Mobile
 
@@ -33,6 +48,28 @@ onwards; those entries are kept for reference and need nothing on your side.
   start now keeps the analyses (a re-scored photo overwrites its own entry);
   start over and a reloaded page still clear them. Take `GalleryPhotos.swift`
   and `GalleryScan.swift` from `native-samples/`.
+- **Page: a guide screen of its own for each empty type with full access.** When
+  the search found no selfie, front or side and photo access is full, the empty
+  per-type screen shows a guide that keeps the per-type bar: the progress pill,
+  the plus menu ("Load more", "Take it now") and Next, off until the type has a
+  photo. The heading says none were found, with an (i) that opens the type's
+  tips card under it (its good and bad example photos and up to four tips), a
+  line pointing at the plus button, and two loading boxes where the photos
+  will go. New `photoTypeGuidePage` keys: `<type>NotFoundHeadingTitle`,
+  `notFoundSubHeadingTitle`, `tipsButtonLabel`, `<type>TipsTitle`,
+  `<type>Tip1` to `<type>Tip4`. With limited access the guide with its camera
+  button shows as before (`FULL_ACCESS_TYPE_GUIDE`). Controller update: no.
+- **Page: "Take it now" stays on when the type is full.** The plus menu's camera
+  row is on offer on every per-type screen, a full one included. A shot for a
+  full type is not picked for the user: it lands in the grid, and a tap on it
+  swaps it in (`TAKE_WHEN_FULL`). Controller update: no.
+- **Page: "Load more" says when it found nothing of the type on screen.** With
+  full access, a pass that brings no photo of the current screen's type shows
+  "We couldn't find any recent front-view images of you. Please take them live."
+  (selfie and side have their own lines: `pickerPage.searchMoreNoneSelfieText`,
+  `searchMoreNoneFrontText`, `searchMoreNoneSideText`). Finds of other types do
+  not count. Event `load_more_type_count` (`step`, `found`)
+  (`LOAD_MORE_NONE_NOTICE`). Controller update: no.
 
 ## [1.3.44] — 2026-12-10
 
