@@ -1220,6 +1220,13 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### Unreleased
+
+**Controller:** update required: take `GalleryPhotos.swift` and
+`GalleryScan.swift` from `native-samples/`. The host keeps its per-photo
+analyses, crop boxes included, across a "Load more" pass; it used to empty them
+at every scan start, so tiles fetched again during the pass came back uncropped.
+
 ### 1.3.44 — 10 December 2026
 
 **Controller:** update required: take `BodyScore.swift` and

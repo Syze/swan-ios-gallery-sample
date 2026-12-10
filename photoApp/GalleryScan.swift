@@ -17,8 +17,9 @@ extension ViewController {
             return
         }
 
-        // Whatever the web side did or did not send, a scan always begins clean.
-        resetScanState()
+        // Whatever the web side did or did not send, a scan always begins clean. The analyses stay:
+        // a further pass keeps serving the grid's crops while it runs — see `resetScanState`.
+        resetScanState(keepAnalyses: true)
 
         // Show the photo-access prompt now, while the reference is built behind it.
         // `requestAccessAndScan` asks again later; by then the answer is known.

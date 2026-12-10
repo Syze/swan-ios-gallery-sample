@@ -213,7 +213,10 @@ Only when the user taps Build, and only to Swan's servers:
   metadata, without its depth data. With the others all on one side of the
   shopper, the box is the photo cut at that side only, full height with the view
   kept (`uploadCropEdge`); otherwise the tight box around the shopper. The grid tile and the full view show the same
-  crop (`uploadCropShown`), so what the user picked is what goes up.
+  crop (`uploadCropShown`), so what the user picked is what goes up. The crop
+  boxes live in the host's analysis store, which a scan start keeps (a "Load
+  more" pass is a scan start, with the grid still on screen) and which
+  `GALLERY_RESET` and a reloaded page clear.
 - The selfie taken in the flow.
 - The user's email and the brand token, to register the uploads.
 - With each photo, its role (selfie, front, side, full length), which the

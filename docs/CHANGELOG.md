@@ -20,6 +20,20 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [Unreleased]
+
+### Mobile
+
+- **Crops kept across "Load more" (controller).** A further pass is a scan start
+  to the host, and the host emptied its per-photo analyses, crop boxes included,
+  at every scan start. The grid stays on screen while the pass runs, so a tile
+  the web view fetched again meanwhile came back as the full photo, and stayed
+  full for the tile cache's five minutes: group photos already cut to the
+  shopper showed whole, and the pass's new matches showed whole too. A scan
+  start now keeps the analyses (a re-scored photo overwrites its own entry);
+  start over and a reloaded page still clear them. Take `GalleryPhotos.swift`
+  and `GalleryScan.swift` from `native-samples/`.
+
 ## [1.3.44] — 2026-12-10
 
 ### Mobile
