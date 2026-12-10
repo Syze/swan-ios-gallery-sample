@@ -8,12 +8,37 @@
 
 /* Begin PBXBuildFile section */
 		38FD2A0851E7A2A546F517A8 /* Pods_photoApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */; };
+		4A1549A719F1E143A3E7F0B9 /* PhotoVirtualTryOnViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557F5221078C15EBA5A46A7C /* PhotoVirtualTryOnViewController.swift */; };
+		54CF0E9B554851478EE630FA /* SwanEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FC584B2CB73E1165189032 /* SwanEnvironment.swift */; };
+		7905A03D1EE0E15C1BBF4DEB /* SwanEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FC584B2CB73E1165189032 /* SwanEnvironment.swift */; };
+		8B4F04B190FE9792E5C9A9B3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8E416219BB0847C0D7C3E47D /* Foundation.framework */; };
+		969BABD6D18F7D75802BA6B6 /* SwanSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCAC44EA3B7E970540101BF /* SwanSession.swift */; };
+		989E56CAAD158FBD3832B620 /* MimicHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A7087BC309A28E0EC82419 /* MimicHost.swift */; };
+		9BA696C9DFE41BCC7E97975B /* HMShims.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FBE10B261EEB64FD2D03A75 /* HMShims.swift */; };
+		9D699203E676A239748CF160 /* HMShims.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FBE10B261EEB64FD2D03A75 /* HMShims.swift */; };
+		9EB372E5E2CFA6D4949E86CB /* PhotoVirtualTryOnViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A34B87CC465FB36925D551 /* PhotoVirtualTryOnViewController.swift */; };
+		9EB6D6348A089D5F7D97C67E /* MimicConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562102C3204B86FF4D493023 /* MimicConfig.swift */; };
+		AFE11DA84489C9890EC39C0A /* MimicConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562102C3204B86FF4D493023 /* MimicConfig.swift */; };
+		B2E44785E0C0A10CFDE2690F /* MimicHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A7087BC309A28E0EC82419 /* MimicHost.swift */; };
+		C11B1EF82B0CBB239F0F9E51 /* SwanSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCAC44EA3B7E970540101BF /* SwanSession.swift */; };
+		E4372B1C6A68002124C011DB /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8E416219BB0847C0D7C3E47D /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_photoApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		4FBE10B261EEB64FD2D03A75 /* HMShims.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HMShims.swift; sourceTree = "<group>"; };
+		54A34B87CC465FB36925D551 /* PhotoVirtualTryOnViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoVirtualTryOnViewController.swift; sourceTree = "<group>"; };
+		557F5221078C15EBA5A46A7C /* PhotoVirtualTryOnViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhotoVirtualTryOnViewController.swift; sourceTree = "<group>"; };
+		562102C3204B86FF4D493023 /* MimicConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MimicConfig.swift; sourceTree = "<group>"; };
+		62FC584B2CB73E1165189032 /* SwanEnvironment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwanEnvironment.swift; sourceTree = "<group>"; };
+		659A77EF09560A6C56B2396A /* ClientMimic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClientMimic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		76A7087BC309A28E0EC82419 /* MimicHost.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MimicHost.swift; sourceTree = "<group>"; };
 		840392F14DB6471A91E692E4 /* Pods-photoApp.production.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-photoApp.production.xcconfig"; path = "Target Support Files/Pods-photoApp/Pods-photoApp.production.xcconfig"; sourceTree = "<group>"; };
+		8C5DA237EAAE98631D33C8B9 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		8E416219BB0847C0D7C3E47D /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		A19B81D4AAE06F4FE3DD6014 /* Pods-photoApp.sandbox.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-photoApp.sandbox.xcconfig"; path = "Target Support Files/Pods-photoApp/Pods-photoApp.sandbox.xcconfig"; sourceTree = "<group>"; };
+		DCCAC44EA3B7E970540101BF /* SwanSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwanSession.swift; sourceTree = "<group>"; };
+		E29B0E68C523AFFF2D4D2ECC /* ClientMimic Instrumented.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ClientMimic Instrumented.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		EABAADB0304F28B500BE8F4B /* photoApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = photoApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -39,6 +64,22 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0E4C28C11115E968CE2E2C94 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B4F04B190FE9792E5C9A9B3 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9F8ABBBD7188F01AEDCD5783 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E4372B1C6A68002124C011DB /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EABAADAD304F28B500BE8F4B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -54,8 +95,31 @@
 			isa = PBXGroup;
 			children = (
 				4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */,
+				EE8C9FC4DD700A0B2853E902 /* iOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		20975E20C0F2F7DF92601C54 /* ClientMimic */ = {
+			isa = PBXGroup;
+			children = (
+				22A6236D7EC3A73D6100A47E /* Shared */,
+				86123D6BDA46121B463FF7AC /* Verbatim */,
+				9161BA9717B8258487D412DB /* Instrumented */,
+				F11604C1917146EB9B4302F9 /* From photoApp (sign-in) */,
+			);
+			path = ClientMimic;
+			sourceTree = "<group>";
+		};
+		22A6236D7EC3A73D6100A47E /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				4FBE10B261EEB64FD2D03A75 /* HMShims.swift */,
+				562102C3204B86FF4D493023 /* MimicConfig.swift */,
+				76A7087BC309A28E0EC82419 /* MimicHost.swift */,
+				8C5DA237EAAE98631D33C8B9 /* Info.plist */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		6E72969A40DCF4E83A4A7193 /* Pods */ = {
@@ -67,6 +131,22 @@
 			path = Pods;
 			sourceTree = "<group>";
 		};
+		86123D6BDA46121B463FF7AC /* Verbatim */ = {
+			isa = PBXGroup;
+			children = (
+				557F5221078C15EBA5A46A7C /* PhotoVirtualTryOnViewController.swift */,
+			);
+			path = Verbatim;
+			sourceTree = "<group>";
+		};
+		9161BA9717B8258487D412DB /* Instrumented */ = {
+			isa = PBXGroup;
+			children = (
+				54A34B87CC465FB36925D551 /* PhotoVirtualTryOnViewController.swift */,
+			);
+			path = Instrumented;
+			sourceTree = "<group>";
+		};
 		EABAADA7304F28B500BE8F4B = {
 			isa = PBXGroup;
 			children = (
@@ -74,6 +154,7 @@
 				EABAADB1304F28B500BE8F4B /* Products */,
 				6E72969A40DCF4E83A4A7193 /* Pods */,
 				065B03D06D7B43DD559692F3 /* Frameworks */,
+				20975E20C0F2F7DF92601C54 /* ClientMimic */,
 			);
 			sourceTree = "<group>";
 		};
@@ -81,13 +162,67 @@
 			isa = PBXGroup;
 			children = (
 				EABAADB0304F28B500BE8F4B /* photoApp.app */,
+				659A77EF09560A6C56B2396A /* ClientMimic.app */,
+				E29B0E68C523AFFF2D4D2ECC /* ClientMimic Instrumented.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		EE8C9FC4DD700A0B2853E902 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				8E416219BB0847C0D7C3E47D /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		F11604C1917146EB9B4302F9 /* From photoApp (sign-in) */ = {
+			isa = PBXGroup;
+			children = (
+				DCCAC44EA3B7E970540101BF /* SwanSession.swift */,
+				62FC584B2CB73E1165189032 /* SwanEnvironment.swift */,
+			);
+			name = "From photoApp (sign-in)";
+			path = ../photoApp;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		8F882B9E72FEBC81E11C6C13 /* ClientMimic */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EFADC9C29A0A9FAF28B3EE63 /* Build configuration list for PBXNativeTarget "ClientMimic" */;
+			buildPhases = (
+				8DD8439AAC6A524E03954018 /* Sources */,
+				9F8ABBBD7188F01AEDCD5783 /* Frameworks */,
+				AFAE2C79D5660E9ABB7DB14F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ClientMimic;
+			productName = ClientMimic;
+			productReference = 659A77EF09560A6C56B2396A /* ClientMimic.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E398F9EA5606F1C3A617E996 /* ClientMimic Instrumented */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ED2E1AAF056A2D5090FC57DB /* Build configuration list for PBXNativeTarget "ClientMimic Instrumented" */;
+			buildPhases = (
+				0F9760CF3AF72002B77020D4 /* Sources */,
+				0E4C28C11115E968CE2E2C94 /* Frameworks */,
+				5556112EBFCBB2EEF69D6C52 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "ClientMimic Instrumented";
+			productName = "ClientMimic Instrumented";
+			productReference = E29B0E68C523AFFF2D4D2ECC /* ClientMimic Instrumented.app */;
+			productType = "com.apple.product-type.application";
+		};
 		EABAADAF304F28B500BE8F4B /* photoApp */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = EABAADC3304F28B700BE8F4B /* Build configuration list for PBXNativeTarget "photoApp" */;
@@ -139,11 +274,27 @@
 			projectRoot = "";
 			targets = (
 				EABAADAF304F28B500BE8F4B /* photoApp */,
+				8F882B9E72FEBC81E11C6C13 /* ClientMimic */,
+				E398F9EA5606F1C3A617E996 /* ClientMimic Instrumented */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		5556112EBFCBB2EEF69D6C52 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AFAE2C79D5660E9ABB7DB14F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EABAADAE304F28B500BE8F4B /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -179,6 +330,32 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0F9760CF3AF72002B77020D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9BA696C9DFE41BCC7E97975B /* HMShims.swift in Sources */,
+				9EB6D6348A089D5F7D97C67E /* MimicConfig.swift in Sources */,
+				B2E44785E0C0A10CFDE2690F /* MimicHost.swift in Sources */,
+				C11B1EF82B0CBB239F0F9E51 /* SwanSession.swift in Sources */,
+				54CF0E9B554851478EE630FA /* SwanEnvironment.swift in Sources */,
+				9EB372E5E2CFA6D4949E86CB /* PhotoVirtualTryOnViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8DD8439AAC6A524E03954018 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9D699203E676A239748CF160 /* HMShims.swift in Sources */,
+				AFE11DA84489C9890EC39C0A /* MimicConfig.swift in Sources */,
+				989E56CAAD158FBD3832B620 /* MimicHost.swift in Sources */,
+				969BABD6D18F7D75802BA6B6 /* SwanSession.swift in Sources */,
+				7905A03D1EE0E15C1BBF4DEB /* SwanEnvironment.swift in Sources */,
+				4A1549A719F1E143A3E7F0B9 /* PhotoVirtualTryOnViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EABAADAC304F28B500BE8F4B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -189,6 +366,142 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		626493FB9C316F2EBE45D41D /* Production */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6W2LQA6VYU;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClientMimic/Shared/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mimic V";
+				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-dev-test-internal.clientmimic";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SWAN_SANDBOX";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Production;
+		};
+		77CA71A34D6CA7556A12D585 /* Sandbox */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6W2LQA6VYU;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClientMimic/Shared/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mimic I";
+				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-dev-test-internal.clientmimic-instrumented";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SWAN_SANDBOX CLIENT_MIMIC_INSTRUMENTED";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Sandbox;
+		};
+		85840D791B3237BFEB8E7663 /* Production */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6W2LQA6VYU;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClientMimic/Shared/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mimic I";
+				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-dev-test-internal.clientmimic-instrumented";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SWAN_SANDBOX CLIENT_MIMIC_INSTRUMENTED";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Production;
+		};
+		C4B18FA003F8EA37D8DA224A /* Sandbox */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6W2LQA6VYU;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClientMimic/Shared/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Mimic V";
+				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-dev-test-internal.clientmimic";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SWAN_SANDBOX";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Sandbox;
+		};
 		EABAADC5304F28B700BE8F4B /* Production */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 840392F14DB6471A91E692E4 /* Pods-photoApp.production.xcconfig */;
@@ -418,6 +731,24 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Production;
+		};
+		ED2E1AAF056A2D5090FC57DB /* Build configuration list for PBXNativeTarget "ClientMimic Instrumented" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				85840D791B3237BFEB8E7663 /* Production */,
+				77CA71A34D6CA7556A12D585 /* Sandbox */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Sandbox;
+		};
+		EFADC9C29A0A9FAF28B3EE63 /* Build configuration list for PBXNativeTarget "ClientMimic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				626493FB9C316F2EBE45D41D /* Production */,
+				C4B18FA003F8EA37D8DA224A /* Sandbox */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Sandbox;
 		};
 /* End XCConfigurationList section */
 	};
