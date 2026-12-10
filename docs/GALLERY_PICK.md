@@ -388,6 +388,12 @@ anything, so it is never a useful request.
 > number, the scan and the analytics disagree about what was searched. Clamp
 > defensively against a bad value if you like, but do not replace a valid one.
 
+**A further pass may send more than the prop.** With full access, "Search more
+photos" asks for six more months than the last pass once the host reports no
+iCloud photo left, while a whole six months still fits under 36. So `GALLERY_SCAN_START` can carry a `monthsBack`
+above the prop's value on a later pass; scan the number sent, do not re-clamp
+it to the prop (`SEARCH_MORE_WIDENS`).
+
 ### `userDetails`
 
 | Field | Required | Notes |
@@ -1214,17 +1220,53 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
-### 1.3.22 — 9 December 2026 — production
+### 1.3.22 — 10 December 2026 — production
 
-The production release after 1.3.21: dev CDN release 1.3.43 below, in one
-build.
+The production release after 1.3.21: dev CDN releases 1.3.43 and 1.3.44
+below and the "Load more" crop fix, in one build.
 
-**Controller:** no update needed. The matching selfie arrives as a 9:16
-frame instead of a square one.
+**Controller:** update required: take the whole of `native-samples/`,
+`GroupCrop.swift` included: the seated depth read (1.3.44 below), the crop
+fix, and several files that had fallen behind the reference app since the
+group-photo crops (1.3.33), level again. The
+host keeps its per-photo analyses, crop boxes included, across a "Load more"
+pass; it used to empty them at every scan start, so tiles fetched again during
+the pass came back uncropped. The matching selfie arrives as a 9:16 frame
+instead of a square one.
 
-**Flow:** the screens to the design, the automatic full-screen selfie,
-steady per-type headings and the empty-by-default lines, as 1.3.43 below
-describes.
+**Flow:** the screens to the design, the automatic full-screen selfie, the
+seated depth read, swap on tap, "Load more" reaching further back and the
+wider selfie guide, as 1.3.44 and 1.3.43 below describe.
+
+### 1.3.44 — 10 December 2026
+
+**Controller:** update required: take `BodyScore.swift` and
+`GallerySettings.swift` from `native-samples/`. A tier candidate the flat
+joints read as standing gets a second look from Vision's 3D body pose, and a
+thigh swung past 55° or a knee bent under 55° takes its tier away
+(`sittingDepthEnabled`). A further pass may ask for a wider window than the
+`monthsBack` prop (see that section); the controller already scans what it is
+sent.
+
+**Flow**
+
+- A seated person shot from above, or sitting high with the legs hanging, is
+  no longer pre-selected or shown: the controller reads the pose in depth.
+- On a full per-type screen a tap on another photo swaps it in for the
+  oldest hand pick of that type, and the new one is analysed as usual
+  (`SWAP_ON_FULL`). The full-access button and the plus menu's add row read
+  "Load more".
+- The selfie guide's oval is wider and a little lower, so the face fills it at
+  a normal selfie distance; the guide lines are fainter, a dark room no longer
+  turns the screen near-opaque around the oval, and the caption pill sits lower.
+  Still a full-screen camera with no button: the photo is taken on its own.
+- The camera opened for a second selfie, or for a front or side, no longer
+  shows a zoomed preview on iPhone: the page reads the first frame's shape and
+  reopens the camera swapped when it comes wide; a selfie from a per-type
+  screen opens square (`CAMERA_PORTRAIT_RETRY_ON_FRAME`, `TOPUP_SELFIE_SQUARE`).
+- "Search more photos" keeps going once nothing is left in the window: each
+  tap asks for six more months while a whole six fits under 36; at 36, or
+  from 33 and up, the button hides (`SEARCH_MORE_WIDENS`).
 
 ### 1.3.43
 

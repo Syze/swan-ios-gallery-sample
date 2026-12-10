@@ -449,10 +449,10 @@ names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 | `frontStepSubHeadingTitle` | Swap any for one in fitted clothes that shows your whole body. |
 | `sideStepHeadingTitle` | Check these are you. |
 | `sideStepSubHeadingTitle` | Swap any for one that shows your whole body from the side. |
-| `searchMoreButtonText` | Search more photos (full access, after a scan that left iCloud photos unreached) |
+| `searchMoreButtonText` | Load more (full access: iCloud photos the scan left, or six more months) |
 | `searchingMoreButtonText` | Searching… |
 | `addMenuLabel` | Add a photo (the plus menu's screen-reader name) |
-| `addMenuAddPhotos` | Choose from camera roll |
+| `addMenuAddPhotos` | Choose from camera roll (the plus menu's add row with limited access; with full access the row reads `searchMoreButtonText`) |
 | `addMenuTakePhoto` | Take it now |
 
 **Accepted but not shown** in the current build: `headingTitle`, `subHeadingTitle`,
@@ -783,7 +783,7 @@ replace a generated sentence with your own. See §4. Names that are accepted but
       "pickerPage": {
         "loadMoreButtonText": "Load more photos",
         "loadingMoreButtonText": "Looking…",
-        "searchMoreButtonText": "Search more photos",
+        "searchMoreButtonText": "Load more",
         "searchingMoreButtonText": "Searching…",
         "addMenuLabel": "Add a photo",
         "addMenuAddPhotos": "Choose from camera roll",

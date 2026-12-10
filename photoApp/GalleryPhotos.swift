@@ -943,9 +943,12 @@ extension ViewController {
 
     // MARK: - Reset
 
-    /// Drops everything held for one run of the flow. Called on GALLERY_RESET and
-    /// at the top of every scan, so a second scan inherits nothing from the first.
-    func resetScanState() {
+    /// Drops everything held for one run of the flow. Called on GALLERY_RESET, on a reloaded page and
+    /// at the top of every scan, so a second scan inherits nothing from the first. A scan start keeps the
+    /// analyses (`keepAnalyses`): a further pass ("Load more") is a scan start too, and its grid stays on
+    /// screen while it runs, served from the crop boxes held here. Wiping them would serve the photos
+    /// uncropped until each is scored again. A re-scored photo overwrites its own entry.
+    func resetScanState(keepAnalyses: Bool = false) {
         scanGeneration += 1
         lastReferenceFrames = 1
         lastReferenceIndex = 0
@@ -955,7 +958,7 @@ extension ViewController {
         pickMoreOpened = 0
         pickMoreBlocked = 0
         // Cleared with the reference face: every verdict here was reached against it.
-        ScanAnalysisStore.removeAll()
+        if !keepAnalyses { ScanAnalysisStore.removeAll() }
     }
 }
 

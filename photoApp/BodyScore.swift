@@ -604,8 +604,15 @@ struct BodyScore {
         self.parts = [("torso", torso), ("legs", legs), ("arms", arms), ("openness", openness), ("quality", quality)]
         // A torso that could not be measured gives nothing to build from, so the photo is never
         // pre-selected; it stays in the grid for a hand pick. See `torsoUnreadNoTier`.
-        let noTier = filter != nil || (ViewController.torsoUnreadNoTier && readings["torsoFit"] == nil && !torsoNeutral)
+        var noTier = filter != nil || (ViewController.torsoUnreadNoTier && readings["torsoFit"] == nil && !torsoNeutral)
             || (ViewController.sittingNoTier && sitting)
+        // A tier candidate the flat joints read as standing gets a second look in depth — see `sittingDepthEnabled`.
+        if ViewController.sittingDepthEnabled, ViewController.sittingNoTier, !noTier, !sitting, t >= ViewController.fullLengthUsableFloor,
+           #available(iOS 17, macOS 14, *), let depth = Self.sittingDepth(in: image, root: root) {
+            readings["kneeAngleDepth"] = depth.kneeAngle; readings["thighAngleDepth"] = depth.thighAngle
+            readings["sittingDepth"] = depth.sitting ? 1 : 0
+            if depth.sitting { noTier = true; readings["sitting"] = 1; reasons.append("sitting (depth)") }
+        }
         // A neutral torso never reaches Tier A: the Muse cannot be measured from it, only shown.
         self.tier = noTier ? nil : (t >= ViewController.fullLengthTierALine && !torsoNeutral ? "A"
                                     : (t >= ViewController.fullLengthUsableFloor ? "B" : nil))
@@ -614,6 +621,46 @@ struct BodyScore {
     }
 
     // MARK: - Helpers
+
+    /// Sitting read from Vision's 3D body pose on `image` (upright): the body whose root lies nearest the
+    /// flat pose's `root` (pixels, y down), its tightest knee angle and the widest thigh swing from the line
+    /// down the torso, in degrees, with the verdict at `sittingDepthKneeAngle` / `sittingDepthThighAngle`.
+    /// Nil when no 3D body lies on the flat one or the legs are not read.
+    @available(iOS 17, macOS 14, *)
+    static func sittingDepth(in image: CGImage, root: CGPoint) -> (sitting: Bool, kneeAngle: Double?, thighAngle: Double?)? {
+        let request = VNDetectHumanBodyPose3DRequest()
+        try? VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+        guard let bodies = request.results, !bodies.isEmpty else { return nil }
+        let target = CGPoint(x: root.x / CGFloat(image.width), y: 1 - root.y / CGFloat(image.height))
+        func gap(_ body: VNHumanBodyPose3DObservation) -> CGFloat {
+            guard let p = try? body.pointInImage(.root) else { return .infinity }
+            return hypot(p.location.x - target.x, p.location.y - target.y)
+        }
+        guard let body = bodies.min(by: { gap($0) < gap($1) }), gap(body) < 0.15 else { return nil }
+        func at(_ joint: VNHumanBodyPose3DObservation.JointName) -> SIMD3<Double>? {
+            guard let p = try? body.recognizedPoint(joint) else { return nil }
+            let c = p.position.columns.3
+            return SIMD3(Double(c.x), Double(c.y), Double(c.z))
+        }
+        func angle(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> Double? {
+            let la = (a * a).sum().squareRoot(), lb = (b * b).sum().squareRoot()
+            guard la > 1e-6, lb > 1e-6 else { return nil }
+            return acos(max(-1, min(1, (a * b).sum() / (la * lb)))) * 180 / .pi
+        }
+        guard let hipCentre = at(.root), let shoulder = at(.centerShoulder) else { return nil }
+        let down = hipCentre - shoulder
+        var kneeAngle: Double?, thighAngle: Double?
+        let legs: [(VNHumanBodyPose3DObservation.JointName, VNHumanBodyPose3DObservation.JointName, VNHumanBodyPose3DObservation.JointName)] =
+            [(.leftHip, .leftKnee, .leftAnkle), (.rightHip, .rightKnee, .rightAnkle)]
+        for (h, k, a) in legs {
+            guard let hip = at(h), let knee = at(k) else { continue }
+            if let swing = angle(knee - hip, down) { thighAngle = max(thighAngle ?? 0, swing) }
+            if let ankle = at(a), let bend = angle(hip - knee, ankle - knee) { kneeAngle = min(kneeAngle ?? 180, bend) }
+        }
+        guard kneeAngle != nil || thighAngle != nil else { return nil }
+        let sitting = (kneeAngle ?? 180) < ViewController.sittingDepthKneeAngle || (thighAngle ?? 0) > ViewController.sittingDepthThighAngle
+        return (sitting, kneeAngle, thighAngle)
+    }
 
     /// The image drawn upright, so pixel reads match the joints' normalised space.
     /// A luminance reader (0–1, 0 outside) over the image's own pixels.

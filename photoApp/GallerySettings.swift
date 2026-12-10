@@ -612,6 +612,16 @@ extension ViewController {
     /// On, a photo of the shopper sitting gets no tier: it stays in the grid but is never pre-selected,
     /// since the Muse needs a standing body. On 1021 labelled photos, 73 sitting photos reached Tier A at 0.55.
     static let sittingNoTier = true
+    /// On, a photo the flat joint rule reads as standing, about to get a tier, gets a second sitting read
+    /// from Vision's 3D body pose: the knee angle and the thigh's swing from the torso line in depth. A
+    /// seated person shot from above, or sitting high with the legs hanging, projects straight legs, so the
+    /// flat rule passes them. Runs only on tier candidates, so the cost is one request per photo that
+    /// would be pre-selected. See `BodyScore.sittingDepth`. Off: the flat rule alone, as in 1.3.22.
+    static let sittingDepthEnabled = true
+    /// The depth read says sitting when a knee bends tighter than this (degrees)...
+    static let sittingDepthKneeAngle: Double = 55
+    /// ...or a thigh swings further than this (degrees) from the line down the torso.
+    static let sittingDepthThighAngle: Double = 55
     /// Garment caps: labels, confidence line, then the cap on torso, legs and arms.
     /// `suit` has two lines: a sure suit takes the full cap, a likely one a jacket's.
     static let garmentCaps: [(labels: Set<String>, line: Float, torso: Float, legs: Float, arms: Float)] = [

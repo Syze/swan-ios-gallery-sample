@@ -25,6 +25,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `FaceCover.swift` | Reads what covers a selfie's face (hairline band, jaw band, face oval) from a face crop. |
 | `BodyScore.swift` | Scores a front or side photo on the body: how well the clothes show the shape of the torso, legs and arms, the pose, the sharpness, and the outfit colour. |
 | `BodyObjects.swift` | Finds bags, umbrellas, bicycles and furniture that may cover the body. |
+| `GroupCrop.swift` | Cuts the shopper out of a photo with other people in it, from Vision's per-person masks, so the crop can be scored, shown and sent as a photo of one person. |
 | `ScanStore.swift` | Keeps what the scan learned about each photo between scans, on the phone only. |
 | `FaceModels/FaceRecognitionSFace.mlpackage` | The face recognition model, 9.3 MB, Core ML format. |
 | `FaceModels/face_landmarker.task` | The expression model, 3.7 MB. |
@@ -149,7 +150,11 @@ Every step of finding and filtering photos is on the device:
    0 to 1: Tier A at 0.60, usable down to 0.45. A body under 400 px tall,
    blurred, a quarter or more under objects, or in a loose outfit is not
    usable; one whose torso width could not be read keeps its T but gets no
-   tier, so it is never pre-selected (`torsoUnreadNoTier`). A true profile,
+   tier, so it is never pre-selected (`torsoUnreadNoTier`); so does one that
+   sits (`sittingNoTier`), read first from the flat joints and, for a photo
+   about to get a tier, from Vision's 3D body pose, where a thigh swung past
+   55° from the torso line or a knee bent under 55° means sitting whatever
+   the camera angle (`sittingDepthEnabled`). A true profile,
    with the shoulders on one spot, reads its torso from the body's depth
    instead, the arm included, against a fitted body's depth
    (`profileTorsoReadEnabled`, `profileTorsoDepth`), so a 90° side can be
@@ -209,7 +214,10 @@ Only when the user taps Build, and only to Swan's servers:
   metadata, without its depth data. With the others all on one side of the
   shopper, the box is the photo cut at that side only, full height with the view
   kept (`uploadCropEdge`); otherwise the tight box around the shopper. The grid tile and the full view show the same
-  crop (`uploadCropShown`), so what the user picked is what goes up.
+  crop (`uploadCropShown`), so what the user picked is what goes up. The crop
+  boxes live in the host's analysis store, which a scan start keeps (a "Load
+  more" pass is a scan start, with the grid still on screen) and which
+  `GALLERY_RESET` and a reloaded page clear.
 - The selfie taken in the flow.
 - The user's email and the brand token, to register the uploads.
 - With each photo, its role (selfie, front, side, full length), which the
