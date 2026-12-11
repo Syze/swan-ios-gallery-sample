@@ -494,6 +494,7 @@ extension PhotoVirtualTryOnViewController {
         let visible = PHAsset.fetchAssets(with: .image, options: nil).count
         mimicLog("library: \(total) photos since \(Self.mimicDate(from)) (monthsBack \(monthsBack) → \(months)); \(visible) visible in all; limited=\(isLimitedAccess)") // MIMIC
         mimicLog("gates: singleFace=\(Self.requireSingleFace) minFace=\(Int(Self.minFacePixels))px fullBody=\(Self.requireFullBody) (≥\(Self.minLowerBodyJoints) lower joints @\(Self.bodyJointConfidence)) selfieRatio=\(Self.selfieFaceRatio) matchThreshold=\(Self.matchThreshold) loadPixels=\(Int(Self.loadPixels))") // MIMIC
+        mimicLog("vision revisions in use: featurePrint=\(VNGenerateImageFeaturePrintRequest().revision) faceRects=\(VNDetectFaceRectanglesRequest().revision) bodyPose=\(VNDetectHumanBodyPoseRequest().revision) (0.78 is only comparable across builds at the same featurePrint revision)") // MIMIC
         logSensitivityPolicy()
 
         guard total > 0 else {
@@ -1526,10 +1527,16 @@ extension PhotoVirtualTryOnViewController {                                     
 
     static func mimicDate(_ date: Date?) -> String {                                    // MIMIC
         guard let date = date else { return "no-date" }                                 // MIMIC
+        return mimicDateFormatter.string(from: date)                                    // MIMIC
+    }                                                                                   // MIMIC
+
+    /// One formatter for the whole scan: building one per photo would slow the scan    // MIMIC
+    /// and make the SUMMARY's photos-per-second worse than the client's.               // MIMIC
+    static let mimicDateFormatter: DateFormatter = {                                    // MIMIC
         let formatter = DateFormatter()                                                 // MIMIC
         formatter.dateFormat = "yyyy-MM-dd"                                             // MIMIC
-        return formatter.string(from: date)                                             // MIMIC
-    }                                                                                   // MIMIC
+        return formatter                                                                // MIMIC
+    }()                                                                                 // MIMIC
 
     static func mimicAccessName(_ status: PHAuthorizationStatus) -> String {            // MIMIC
         switch status {                                                                 // MIMIC

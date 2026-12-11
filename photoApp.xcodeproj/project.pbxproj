@@ -7,11 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1EDA71789845F0503645AE17 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6E57EE54F2CFB151F76B2DC5 /* Assets.xcassets */; };
 		38FD2A0851E7A2A546F517A8 /* Pods_photoApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */; };
 		4A1549A719F1E143A3E7F0B9 /* PhotoVirtualTryOnViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557F5221078C15EBA5A46A7C /* PhotoVirtualTryOnViewController.swift */; };
 		54CF0E9B554851478EE630FA /* SwanEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FC584B2CB73E1165189032 /* SwanEnvironment.swift */; };
 		7905A03D1EE0E15C1BBF4DEB /* SwanEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FC584B2CB73E1165189032 /* SwanEnvironment.swift */; };
 		8B4F04B190FE9792E5C9A9B3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8E416219BB0847C0D7C3E47D /* Foundation.framework */; };
+		8C741C629411C5CEA922F6E8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6E57EE54F2CFB151F76B2DC5 /* Assets.xcassets */; };
 		969BABD6D18F7D75802BA6B6 /* SwanSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCCAC44EA3B7E970540101BF /* SwanSession.swift */; };
 		989E56CAAD158FBD3832B620 /* MimicHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A7087BC309A28E0EC82419 /* MimicHost.swift */; };
 		9BA696C9DFE41BCC7E97975B /* HMShims.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FBE10B261EEB64FD2D03A75 /* HMShims.swift */; };
@@ -32,6 +34,7 @@
 		562102C3204B86FF4D493023 /* MimicConfig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MimicConfig.swift; sourceTree = "<group>"; };
 		62FC584B2CB73E1165189032 /* SwanEnvironment.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwanEnvironment.swift; sourceTree = "<group>"; };
 		659A77EF09560A6C56B2396A /* ClientMimic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClientMimic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E57EE54F2CFB151F76B2DC5 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		76A7087BC309A28E0EC82419 /* MimicHost.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MimicHost.swift; sourceTree = "<group>"; };
 		840392F14DB6471A91E692E4 /* Pods-photoApp.production.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-photoApp.production.xcconfig"; path = "Target Support Files/Pods-photoApp/Pods-photoApp.production.xcconfig"; sourceTree = "<group>"; };
 		8C5DA237EAAE98631D33C8B9 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -106,7 +109,7 @@
 				22A6236D7EC3A73D6100A47E /* Shared */,
 				86123D6BDA46121B463FF7AC /* Verbatim */,
 				9161BA9717B8258487D412DB /* Instrumented */,
-				F11604C1917146EB9B4302F9 /* From photoApp (sign-in) */,
+				F11604C1917146EB9B4302F9 /* From photoApp */,
 			);
 			path = ClientMimic;
 			sourceTree = "<group>";
@@ -176,13 +179,14 @@
 			name = iOS;
 			sourceTree = "<group>";
 		};
-		F11604C1917146EB9B4302F9 /* From photoApp (sign-in) */ = {
+		F11604C1917146EB9B4302F9 /* From photoApp */ = {
 			isa = PBXGroup;
 			children = (
 				DCCAC44EA3B7E970540101BF /* SwanSession.swift */,
 				62FC584B2CB73E1165189032 /* SwanEnvironment.swift */,
+				6E57EE54F2CFB151F76B2DC5 /* Assets.xcassets */,
 			);
-			name = "From photoApp (sign-in)";
+			name = "From photoApp";
 			path = ../photoApp;
 			sourceTree = "<group>";
 		};
@@ -285,6 +289,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1EDA71789845F0503645AE17 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -292,6 +297,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8C741C629411C5CEA922F6E8 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -369,6 +375,7 @@
 		626493FB9C316F2EBE45D41D /* Production */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -403,6 +410,7 @@
 		77CA71A34D6CA7556A12D585 /* Sandbox */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -411,7 +419,8 @@
 				DEVELOPMENT_TEAM = 6W2LQA6VYU;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ClientMimic/Shared/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Mimic I";
+				INFOPLIST_KEY_CFBundleDisplayName = "SWAN-H&M";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -437,6 +446,7 @@
 		85840D791B3237BFEB8E7663 /* Production */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -445,7 +455,8 @@
 				DEVELOPMENT_TEAM = 6W2LQA6VYU;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = ClientMimic/Shared/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Mimic I";
+				INFOPLIST_KEY_CFBundleDisplayName = "SWAN-H&M";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -471,6 +482,7 @@
 		C4B18FA003F8EA37D8DA224A /* Sandbox */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_IDENTITY = "Apple Development";

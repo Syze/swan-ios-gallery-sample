@@ -6,7 +6,8 @@ import Foundation
 enum MimicConfig {
 
     /// The page under test. The only thing the client can change after their code freeze.
-    static let sdkURL = URL(string: "https://dhua7f26rck7x.cloudfront.net/v1.3.46/index.html")!
+    /// 1.3.47 on the dev CDN: the first page that shows matches sent without `type`.
+    static let sdkURL = URL(string: "https://dhua7f26rck7x.cloudfront.net/v1.3.47/index.html")!
 
     /// Same as photoApp's `ViewController.shopDomain`.
     static let shopDomain = "swantestflight"
