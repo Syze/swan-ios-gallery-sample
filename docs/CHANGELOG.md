@@ -20,6 +20,32 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
+## [Unreleased]
+
+### Mobile
+
+- **MediaPipe comes from Google's Swift package (controller).** The
+  `MediaPipeTasksVision` CocoaPod is deprecated by Google, and its targets
+  declare iOS 12, which Xcode 27 refuses to build; Google's only current
+  distribution is the Swift package at
+  `https://github.com/google-ai-edge/mediapipe`. The sample project now depends
+  on that package, pinned to the exact version 1.4.0 (`Package.resolved` is
+  committed), product `MediaPipeTasksVision`; the Podfile, the Pods folder and
+  the workspace are gone, so the project opens from `photoApp.xcodeproj`. The
+  package needs Xcode 27 or later: its Swift interfaces are written by that
+  compiler. The package is a Swift API, so three files changed where they
+  build MediaPipe options and read results: `FaceCover.swift`
+  (`outputCategoryMask`, the mask read through `uint8Elements`),
+  `FaceExpression.swift` (and the head-pose matrix, which the package hands
+  over transposed against the 0.10 pod; the read swaps row and column so
+  pitch, yaw and roll keep their sign) and `BodyObjects.swift` (`.cpu`). Checked
+  on a device against the 0.10.21 build of the same account: the same matches,
+  cover shares and head angles identical, expression values within 0.02. App
+  size on the phone grows by about 10 MB, as the package ships
+  `MediaPipeTasksCommon` as a dynamic framework. Controller update: yes. Take
+  the three files from `native-samples/`, remove the pod and add the package to
+  your target; the page is unchanged.
+
 ## [1.3.46] — 2026-12-10
 
 ### Mobile

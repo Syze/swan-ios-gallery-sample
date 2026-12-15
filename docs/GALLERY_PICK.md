@@ -1220,6 +1220,16 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
+### Unreleased
+
+**Controller:** update needed. MediaPipe now comes from Google's Swift package
+(`https://github.com/google-ai-edge/mediapipe`, exact version 1.4.0, product
+`MediaPipeTasksVision`) instead of the deprecated CocoaPod, whose targets
+Xcode 27 refuses to build. Remove the pod, add the package to your target and
+take `FaceCover.swift`, `FaceExpression.swift` and `BodyObjects.swift` from
+`native-samples/`. Needs Xcode 27 or later. The page is unchanged; see
+`CHANGELOG.md`.
+
 ### 1.3.46 — 10 December 2026
 
 **Controller:** no update needed. Two analytics events for the 1.3.45

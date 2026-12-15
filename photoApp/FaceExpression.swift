@@ -69,9 +69,9 @@ struct FaceExpression {
             print("🚫 \(modelName).task is not in the app — is it a member of the target? Expression falls back to lip and eye geometry.")
             return nil
         }
-        let options = FaceLandmarkerOptions()
+        var options = FaceLandmarkerOptions()
         options.baseOptions.modelAssetPath = path
-        options.baseOptions.delegate = .CPU
+        options.baseOptions.delegate = .cpu
         options.runningMode = .image
         options.numFaces = 1
         options.outputFaceBlendshapes = true
@@ -171,10 +171,12 @@ struct FaceExpression {
             }
         }
         // Euler angles from the transform's rotation part, as MediaPipe's own
-        // samples read it.
+        // samples read it. The Swift package (1.x) stores the matrix transposed
+        // against the 0.10 pod, so row and column are swapped on the read; the
+        // angles then match the earlier builds' sign and value.
         var headPitch: Float?, headYaw: Float?, headRoll: Float?
         if let m = result.facialTransformationMatrixes.first, m.rows >= 3, m.columns >= 3 {
-            let r = { (row: Int, column: Int) in m.value(atRow: UInt(row), column: UInt(column)) }
+            let r = { (row: Int, column: Int) in m.value(atRow: column, column: row) }
             let degrees = { (radians: Float) in radians * 180 / .pi }
             headPitch = degrees(atan2(r(2, 1), r(2, 2)))
             headYaw = degrees(asin(max(-1, min(1, -r(2, 0)))))

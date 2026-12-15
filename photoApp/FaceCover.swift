@@ -31,12 +31,12 @@ struct FaceCover {
             print("🚫 \(modelName).tflite is not in the app — is it a member of the target? Face cover is not read.")
             return nil
         }
-        let options = ImageSegmenterOptions()
+        var options = ImageSegmenterOptions()
         options.baseOptions.modelAssetPath = path
-        options.baseOptions.delegate = .CPU
+        options.baseOptions.delegate = .cpu
         options.runningMode = .image
-        options.shouldOutputCategoryMask = true
-        options.shouldOutputConfidenceMasks = false
+        options.outputCategoryMask = true
+        options.outputConfidenceMasks = false
         do { return try ImageSegmenter(options: options) } catch {
             print("🚫 Could not load the selfie segmenter: \(error.localizedDescription)")
             return nil
@@ -61,7 +61,7 @@ struct FaceCover {
         let mw = mask.width, mh = mask.height
         guard mw > 0, mh > 0 else { return nil }
         let sx = Float(mw) / Float(small.width), sy = Float(mh) / Float(small.height)
-        let data = mask.uint8Data
+        let data = mask.uint8Elements
         let box = face.applying(CGAffineTransform(scaleX: scale, y: scale))
 
         // The share of a band's pixels whose class passes `counting`; inside the inscribed ellipse when `oval`.
@@ -104,7 +104,7 @@ struct FaceCover {
 
     /// The readings on the face's skin pixels. `mask` is the segmenter's class
     /// per pixel, `pixels` the RGBA of the image it read, `landmarks` 0–1 on it.
-    private mutating func readSkin(mask: UnsafePointer<UInt8>, width mw: Int, height mh: Int, pixels: [UInt8],
+    private mutating func readSkin(mask: [UInt8], width mw: Int, height mh: Int, pixels: [UInt8],
                                    imageWidth: Int, imageHeight: Int, landmarks: [CGPoint]) {
         let sx = Float(mw) / Float(imageWidth), sy = Float(mh) / Float(imageHeight)
         // The midline, brow centre (9) to chin (152), in the mask's pixels.
