@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		EAMP000000000000000000A3 /* MediaPipeTasksVision in Frameworks */ = {isa = PBXBuildFile; productRef = EAMP000000000000000000A2 /* MediaPipeTasksVision */; };
+		EAMP000000000000000000A3 /* SwanGalleryPick in Frameworks */ = {isa = PBXBuildFile; productRef = EAMP000000000000000000A2 /* SwanGalleryPick */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -40,7 +40,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EAMP000000000000000000A3 /* MediaPipeTasksVision in Frameworks */,
+				EAMP000000000000000000A3 /* SwanGalleryPick in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -83,7 +83,7 @@
 			);
 			name = photoApp;
 			packageProductDependencies = (
-				EAMP000000000000000000A2 /* MediaPipeTasksVision */,
+				EAMP000000000000000000A2 /* SwanGalleryPick */,
 			);
 			productName = photoApp;
 			productReference = EABAADB0304F28B500BE8F4B /* photoApp.app */;
@@ -112,10 +112,10 @@
 				Base,
 			);
 			mainGroup = EABAADA7304F28B500BE8F4B;
-			packageReferences = (
-				EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */,
-			);
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				EAMP000000000000000000A1 /* XCLocalSwiftPackageReference "../ios-gallerypick-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = EABAADB1304F28B500BE8F4B /* Products */;
 			projectDirPath = "";
@@ -377,22 +377,17 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/google-ai-edge/mediapipe";
-			requirement = {
-				kind = exactVersion;
-				version = 1.4.0;
-			};
+/* Begin XCLocalSwiftPackageReference section */
+		EAMP000000000000000000A1 /* XCLocalSwiftPackageReference "../ios-gallerypick-sdk" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "../ios-gallerypick-sdk";
 		};
-/* End XCRemoteSwiftPackageReference section */
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		EAMP000000000000000000A2 /* MediaPipeTasksVision */ = {
+		EAMP000000000000000000A2 /* SwanGalleryPick */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */;
-			productName = MediaPipeTasksVision;
+			productName = SwanGalleryPick;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

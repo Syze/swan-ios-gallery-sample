@@ -4,9 +4,27 @@ What the native code does on the phone, what it is built from, how each part
 is licensed, and what leaves the device. Companion to `CHANGELOG.md` and
 `GALLERY_PICK.md`.
 
+## As a Swift package
+
+The files below ship as the `SwanGalleryPick` Swift package
+(`https://github.com/Syze/ios-gallerypick-sdk`, versions are git tags; the
+package README has the install steps). A host adds the package to its app
+target, links `PhotosUI`, copies the privacy manifest and keeps its own
+`ViewController` and sign-in. The package brings MediaPipe and the four models
+with it, so none of the rows below is copied into the host. What each file
+does, what it is built from, what runs on the phone and what leaves it are
+the same as described here; the only differences are mechanical: the scan
+state sits on the package's `ScanEngine` instead of the view controller, the
+tuning values are `ScanSettings`, and the scan report's destination is part
+of the package: reports are posted by default for every build, labelled
+sandbox or production from the page URL, and `SwanConfiguration.logs` set to
+false turns them off. The `sdk-demo`
+branch of the sample is the host app written this way.
+
 ## Files
 
-All of them are in `native-samples/`. The MediaPipe framework is a Swift
+All of them are in `native-samples/`, and inside the package under
+`Sources/SwanGalleryPick/`. The MediaPipe framework is a Swift
 package dependency of the app target (last row), not a pod.
 
 | File | Role |

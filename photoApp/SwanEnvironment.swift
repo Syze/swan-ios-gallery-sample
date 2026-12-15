@@ -45,18 +45,4 @@ enum SwanEnvironment {
         case .production: return "sw_pk_77e0eaa18bdc4520be45bf2a0a2abf71"
         }
     }
-
-    /// Where each scan's JSON report is posted, and the ingest key (see `ScanReport`). Both builds
-    /// post to the one ingest; the report's User-Agent names the environment so the ingest can tell
-    /// them apart. The key ships inside the app; it keeps out casual traffic and nothing more.
-    /// Return nil to turn reports off for a build.
-    var scanReport: (url: URL, key: String)? {
-        switch self {
-        case .sandbox, .production: return (URL(string: "https://devphotoingest.api.swanvision.ai/v1/scans")!,
-                                            "a1e5074c29a3c3da344212996765c566e30c7b99cd0a6e81")
-        }
-    }
-
-    /// The environment segment of the report's User-Agent: "photoApp/ios/<build>/<env>".
-    var reportEnvironment: String { self == .sandbox ? "sandbox" : "production" }
 }
