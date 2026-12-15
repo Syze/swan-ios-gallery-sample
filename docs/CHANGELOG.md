@@ -20,10 +20,18 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.47] — 2026-12-15
 
 ### Mobile
 
+- **Page: "Take it now" on a full type opens the camera.** Since 1.3.45 the
+  plus menu's camera row stays on for a type that is already full, but a tap
+  on it closed the sheet and redrew the grid without opening the camera: the
+  return-by-itself rule (back to the grid once the type is full and no shot is
+  being checked) fired the moment the camera opened, as the type was already
+  full. The rule now waits for a shot of this visit, so a camera opened on a
+  full type stays open until a shot lands or the user goes back; a short type
+  still returns by itself once the shots fill it. Controller update: no.
 - **MediaPipe comes from Google's Swift package (controller).** The
   `MediaPipeTasksVision` CocoaPod is deprecated by Google, and its targets
   declare iOS 12, which Xcode 27 refuses to build; Google's only current
