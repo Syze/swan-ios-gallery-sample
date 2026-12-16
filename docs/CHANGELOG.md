@@ -20,16 +20,92 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [1.3.22] — 2026-12-10 — production
+## [1.3.21] — 2026-12-16 — production
 
-The production release after 1.3.21. It carries dev CDN releases 1.3.43 and
-1.3.44 below and the "Load more" crop fix: the screens to the design, the 9:16
-selfie camera with three automatic frames, the seated depth read, swap on tap,
-"Load more" reaching further back, and the wider selfie guide. Controller:
-update required: take the whole of `native-samples/`, `GroupCrop.swift`
-included. Besides the seated depth read and the crop fix, several files
-there had fallen behind the reference app since the group-photo crops
-(1.3.33) and are level again.
+The production release after 1.3.20. It carries every dev CDN release from
+1.3.21 (1 December) to 1.3.47 below; the dev CDN's numbers run on their own, so
+the 1.3.21 of 1 December and this one are different builds.
+
+### Mobile
+
+- **Controller: update required.** Take the whole of `native-samples/`, and
+  replace the MediaPipe CocoaPod with Google's Swift package
+  (`https://github.com/google-ai-edge/mediapipe`, exact version 1.4.0, product
+  `MediaPipeTasksVision`; 1.3.47). Needs Xcode 27 or later. The MediaPipe
+  CocoaPod is deprecated by Google and does not build on Xcode 27, so there is
+  no pod route for it; a host that manages its other dependencies with
+  CocoaPods adds this one Swift package to its target, the two coexist. Link
+  `PhotosUI` (1.3.32). Needed for group-photo crops (1.3.33), "Search more photos"
+  (1.3.38), the seated depth read (1.3.44) and crops kept across "Load more"
+  (1.3.45).
+- **Picker:** one screen per photo type, a guide screen for a type the scan
+  did not find (with full access, one of its own with a tips card; 1.3.45), a
+  bottom bar with the progress pill and a plus menu, one ring for scan,
+  selection and build progress, "Search more photos" and "Load more" reaching
+  further back, swap on tap, "Take it now" on a full type too (1.3.45, opens
+  since 1.3.47), and the screens to the design.
+- **Selfie:** the 9:16 camera with three automatic frames and the wider
+  selfie guide (1.3.43, 1.3.44).
+- **Matching and iCloud:** best thumbnails first, mobile cap 200, slow-link
+  stop, 90 second hard stop, type read on the small copy, replay of the last
+  scan's matches, true-side and knee-length side reads, the seated depth
+  read, group-photo crops, photo-access reporting.
+- **Configuration:** every screen's text through `config.content.galleryPick`
+  (groups `topUpCameraPage` and `photoTypeGuidePage`, old names still read),
+  host images for the guide screens and the intro slides, per-type camera
+  heading and button, the full-access guide and "Load more" notice keys
+  (1.3.45).
+
+## [1.3.47] — 2026-12-15
+
+### Mobile
+
+- **Page: "Take it now" on a full type opens the camera.** Since 1.3.45 the
+  plus menu's camera row stays on for a type that is already full, but a tap
+  on it closed the sheet and redrew the grid without opening the camera: the
+  return-by-itself rule (back to the grid once the type is full and no shot is
+  being checked) fired the moment the camera opened, as the type was already
+  full. The rule now waits for a shot of this visit, so a camera opened on a
+  full type stays open until a shot lands or the user goes back; a short type
+  still returns by itself once the shots fill it. Controller update: no.
+- **MediaPipe comes from Google's Swift package (controller).** The
+  `MediaPipeTasksVision` CocoaPod is deprecated by Google, and its targets
+  declare iOS 12, which Xcode 27 refuses to build; Google's only current
+  distribution is the Swift package at
+  `https://github.com/google-ai-edge/mediapipe`. The sample project now depends
+  on that package, pinned to the exact version 1.4.0 (`Package.resolved` is
+  committed), product `MediaPipeTasksVision`; the Podfile, the Pods folder and
+  the workspace are gone, so the project opens from `photoApp.xcodeproj`. The
+  package needs Xcode 27 or later: its Swift interfaces are written by that
+  compiler. The package is a Swift API, so three files changed where they
+  build MediaPipe options and read results: `FaceCover.swift`
+  (`outputCategoryMask`, the mask read through `uint8Elements`),
+  `FaceExpression.swift` (and the head-pose matrix, which the package hands
+  over transposed against the 0.10 pod; the read swaps row and column so
+  pitch, yaw and roll keep their sign) and `BodyObjects.swift` (`.cpu`). Checked
+  on a device against the 0.10.21 build of the same account: the same matches,
+  cover shares and head angles identical, expression values within 0.02. App
+  size on the phone grows by about 10 MB, as the package ships
+  `MediaPipeTasksCommon` as a dynamic framework. Controller update: yes. Take
+  the three files from `native-samples/`, remove the pod and add the package to
+  your target; the page is unchanged.
+
+## [1.3.46] — 2026-12-10
+
+### Mobile
+
+- **Page: two events for 1.3.45's screens.** `type_guide_tips_opened` (`step`)
+  when the (i) on a full-access guide screen opens the tips card, once per
+  open; `topup_not_picked` (`shot`, `step`) when a camera shot for a type
+  already full is left in the grid unpicked. `type_guide_shown` fires as
+  before, with `limited` false on the full-access screen. Controller update: no.
+- **`native-samples/` brought level with the reference app.** `GroupCrop.swift`
+  and the group-crop code in FaceVision, LibraryScan, ScanStore, GallerySettings
+  and the controller (1.3.33 on) had never been copied in, nor the environment
+  members the scan report reads. A controller built from the folder compiles
+  again; a host already on the reference app's files has nothing to do.
+
+## [1.3.45] — 2026-12-10
 
 ### Mobile
 
@@ -42,6 +118,28 @@ there had fallen behind the reference app since the group-photo crops
   start now keeps the analyses (a re-scored photo overwrites its own entry);
   start over and a reloaded page still clear them. Take `GalleryPhotos.swift`
   and `GalleryScan.swift` from `native-samples/`.
+- **Page: a guide screen of its own for each empty type with full access.** When
+  the search found no selfie, front or side and photo access is full, the empty
+  per-type screen shows a guide that keeps the per-type bar: the progress pill,
+  the plus menu ("Load more", "Take it now") and Next, off until the type has a
+  photo. The heading says none were found, with an (i) that opens the type's
+  tips card under it (its good and bad example photos and up to four tips), a
+  line pointing at the plus button, and two loading boxes where the photos
+  will go. New `photoTypeGuidePage` keys: `<type>NotFoundHeadingTitle`,
+  `notFoundSubHeadingTitle`, `tipsButtonLabel`, `<type>TipsTitle`,
+  `<type>Tip1` to `<type>Tip4`. With limited access the guide with its camera
+  button shows as before (`FULL_ACCESS_TYPE_GUIDE`). Controller update: no.
+- **Page: "Take it now" stays on when the type is full.** The plus menu's camera
+  row is on offer on every per-type screen, a full one included. A shot for a
+  full type is not picked for the user: it lands in the grid, and a tap on it
+  swaps it in (`TAKE_WHEN_FULL`). Controller update: no.
+- **Page: "Load more" says when it found nothing of the type on screen.** With
+  full access, a pass that brings no photo of the current screen's type shows
+  "We couldn't find any recent front-view images of you. Please take them live."
+  (selfie and side have their own lines: `pickerPage.searchMoreNoneSelfieText`,
+  `searchMoreNoneFrontText`, `searchMoreNoneSideText`). Finds of other types do
+  not count. Event `load_more_type_count` (`step`, `found`)
+  (`LOAD_MORE_NONE_NOTICE`). Controller update: no.
 
 ## [1.3.44] — 2026-12-10
 
@@ -140,30 +238,6 @@ there had fallen behind the reference app since the group-photo crops
   take the photo (`SELFIE_CAPTION_STATES`; keys `selfiePage.guidePreparingCaption`,
   `guideUnavailableCaption`).
 - An empty `common.privacyNote` hides the line wherever it would show.
-
-## [1.3.21] — 2026-12-09 — production
-
-The production release after 1.3.20. It carries every dev CDN release from
-1.3.21 (1 December) to 1.3.42 below; the dev CDN's numbers run on their own, so
-the 1.3.21 of 1 December and this one are different builds.
-
-### Mobile
-
-- **Controller: update required.** Take the whole of `native-samples/`. Needed
-  for group-photo crops (1.3.33) and "Search more photos" (1.3.38); link
-  `PhotosUI` (1.3.32).
-- **Picker:** one screen per photo type with a guide screen for a type the
-  scan did not find, a bottom bar with the progress pill and a plus menu, one
-  ring for scan, selection and build progress, and "Search more photos" for
-  full access.
-- **Matching and iCloud:** best thumbnails first, mobile cap 200, slow-link
-  stop, 90 second hard stop, type read on the small copy, replay of the last
-  scan's matches, true-side and knee-length side reads, group-photo crops,
-  photo-access reporting.
-- **Configuration:** every screen's text through `config.content.galleryPick`
-  (groups `topUpCameraPage` and `photoTypeGuidePage`, old names still read),
-  host images for the guide screens and the intro slides, per-type camera
-  heading and button.
 
 ## [1.3.42] — 2026-12-09
 

@@ -30,9 +30,9 @@ struct BodyObjects {
             print("🚫 \(modelName).tflite is not in the app — is it a member of the target? Objects over the body are not read.")
             return nil
         }
-        let options = ObjectDetectorOptions()
+        var options = ObjectDetectorOptions()
         options.baseOptions.modelAssetPath = path
-        options.baseOptions.delegate = .CPU
+        options.baseOptions.delegate = .cpu
         options.runningMode = .image
         options.scoreThreshold = confidence
         options.categoryAllowlist = Array(labels) + Array(animals) + ["person"]

@@ -7,13 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		38FD2A0851E7A2A546F517A8 /* Pods_photoApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */; };
+		EAMP000000000000000000A3 /* MediaPipeTasksVision in Frameworks */ = {isa = PBXBuildFile; productRef = EAMP000000000000000000A2 /* MediaPipeTasksVision */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_photoApp.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		840392F14DB6471A91E692E4 /* Pods-photoApp.production.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-photoApp.production.xcconfig"; path = "Target Support Files/Pods-photoApp/Pods-photoApp.production.xcconfig"; sourceTree = "<group>"; };
-		A19B81D4AAE06F4FE3DD6014 /* Pods-photoApp.sandbox.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-photoApp.sandbox.xcconfig"; path = "Target Support Files/Pods-photoApp/Pods-photoApp.sandbox.xcconfig"; sourceTree = "<group>"; };
 		EABAADB0304F28B500BE8F4B /* photoApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = photoApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -43,37 +40,18 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				38FD2A0851E7A2A546F517A8 /* Pods_photoApp.framework in Frameworks */,
+				EAMP000000000000000000A3 /* MediaPipeTasksVision in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		065B03D06D7B43DD559692F3 /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				4AF756CC1C3A6DB944FC40CA /* Pods_photoApp.framework */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		6E72969A40DCF4E83A4A7193 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				A19B81D4AAE06F4FE3DD6014 /* Pods-photoApp.sandbox.xcconfig */,
-				840392F14DB6471A91E692E4 /* Pods-photoApp.production.xcconfig */,
-			);
-			path = Pods;
-			sourceTree = "<group>";
-		};
 		EABAADA7304F28B500BE8F4B = {
 			isa = PBXGroup;
 			children = (
 				EABAADB2304F28B500BE8F4B /* photoApp */,
 				EABAADB1304F28B500BE8F4B /* Products */,
-				6E72969A40DCF4E83A4A7193 /* Pods */,
-				065B03D06D7B43DD559692F3 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -92,7 +70,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = EABAADC3304F28B700BE8F4B /* Build configuration list for PBXNativeTarget "photoApp" */;
 			buildPhases = (
-				62D74CE0F0BC6BFB294CA74C /* [CP] Check Pods Manifest.lock */,
 				EABAADAC304F28B500BE8F4B /* Sources */,
 				EABAADAD304F28B500BE8F4B /* Frameworks */,
 				EABAADAE304F28B500BE8F4B /* Resources */,
@@ -105,6 +82,9 @@
 				EABAADB2304F28B500BE8F4B /* photoApp */,
 			);
 			name = photoApp;
+			packageProductDependencies = (
+				EAMP000000000000000000A2 /* MediaPipeTasksVision */,
+			);
 			productName = photoApp;
 			productReference = EABAADB0304F28B500BE8F4B /* photoApp.app */;
 			productType = "com.apple.product-type.application";
@@ -132,6 +112,9 @@
 				Base,
 			);
 			mainGroup = EABAADA7304F28B500BE8F4B;
+			packageReferences = (
+				EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */,
+			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = EABAADB1304F28B500BE8F4B /* Products */;
@@ -153,31 +136,6 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
-/* Begin PBXShellScriptBuildPhase section */
-		62D74CE0F0BC6BFB294CA74C /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-photoApp-checkManifestLockResult.txt",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-/* End PBXShellScriptBuildPhase section */
-
 /* Begin PBXSourcesBuildPhase section */
 		EABAADAC304F28B500BE8F4B /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -191,24 +149,18 @@
 /* Begin XCBuildConfiguration section */
 		EABAADC5304F28B700BE8F4B /* Production */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 840392F14DB6471A91E692E4 /* Pods-photoApp.production.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 42;
-				DEVELOPMENT_TEAM = 6W2LQA6VYU;
+				CURRENT_PROJECT_VERSION = 61;
+				DEVELOPMENT_TEAM = N4TJHV397F;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = photoApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SWAN;
 				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					PhotosUI,
-				);
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -220,7 +172,12 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ios.swan;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					PhotosUI,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-test-internal";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -352,24 +309,18 @@
 		};
 		EABAADC9304F28B700BE8F4B /* Sandbox */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A19B81D4AAE06F4FE3DD6014 /* Pods-photoApp.sandbox.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 42;
-				DEVELOPMENT_TEAM = 6W2LQA6VYU;
+				CURRENT_PROJECT_VERSION = 61;
+				DEVELOPMENT_TEAM = N4TJHV397F;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = photoApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SWAN;
 				INFOPLIST_KEY_NSCameraUsageDescription = "We need camera access to take a selfie for photo matching.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "We need access to your photos to find photos of you.";
-				OTHER_LDFLAGS = (
-					"$(inherited)",
-					"-framework",
-					PhotosUI,
-				);
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -381,7 +332,12 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-dev-test-internal";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					PhotosUI,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-test-internal";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -420,6 +376,25 @@
 			defaultConfigurationName = Production;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google-ai-edge/mediapipe";
+			requirement = {
+				kind = exactVersion;
+				version = 1.4.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		EAMP000000000000000000A2 /* MediaPipeTasksVision */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */;
+			productName = MediaPipeTasksVision;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = EABAADA8304F28B500BE8F4B /* Project object */;
 }

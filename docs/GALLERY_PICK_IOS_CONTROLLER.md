@@ -6,8 +6,8 @@ is licensed, and what leaves the device. Companion to `CHANGELOG.md` and
 
 ## Files
 
-All of them are in `native-samples/`. The Podfile names the sample target
-`photoApp`; change that to your app's target.
+All of them are in `native-samples/`. The MediaPipe framework is a Swift
+package dependency of the app target (last row), not a pod.
 
 | File | Role |
 |---|---|
@@ -32,7 +32,7 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | `FaceModels/selfie_multiclass_256x256.tflite` | The face cover model, 16.4 MB. Must be a member of the app target. |
 | `FaceModels/efficientdet_lite0.tflite` | The object model, 4.6 MB. Must be a member of the app target. |
 | `PrivacyInfo.xcprivacy` | Apple's privacy manifest, listing the system APIs the code calls and why. |
-| `Podfile` entry `pod 'MediaPipeTasksVision', '0.10.21'` | The framework that runs the expression, face cover and object models. |
+| Swift package `https://github.com/google-ai-edge/mediapipe`, exact version 1.4.0, product `MediaPipeTasksVision` | The framework that runs the expression, face cover and object models. Needs Xcode 27 or later: the package's Swift interfaces are written by that compiler and Xcode 26 cannot read them. The MediaPipe CocoaPod is deprecated by Google and does not build on Xcode 27, so there is no pod route; a host that manages its other dependencies with CocoaPods adds this one Swift package beside them, the two coexist. Pin the exact version; a newer MediaPipe is a change to test, not to pick up by accident. |
 | Link `PhotosUI.framework` | The limited-access picker. Must be linked by the app target (Link Binary With Libraries, or `-framework PhotosUI`): the import alone does not link it, and without it the picker call ends the app. |
 
 ## What is used, and its licence
@@ -43,12 +43,13 @@ All of them are in `native-samples/`. The Podfile names the sample target
 | MediaPipe Face Landmarker model (`face_landmarker.task`) | Google | Apache 2.0 | On the phone, CPU |
 | MediaPipe Multiclass Selfie Segmenter model (`selfie_multiclass_256x256.tflite`) | Google | Apache 2.0 | On the phone, CPU |
 | MediaPipe EfficientDet-Lite0 object detector, int8 (`efficientdet_lite0.tflite`) | Google | Apache 2.0 | On the phone, CPU |
-| MediaPipe Tasks Vision framework 0.10.21, with its TensorFlow Lite runtime | Google | Apache 2.0, licence text ships in the pod | On the phone |
+| MediaPipe Tasks Vision framework 1.4.0, with its TensorFlow Lite runtime | Google | Apache 2.0, licence text ships in the package | On the phone |
 | Vision, Core ML, Photos, WebKit, SensitiveContentAnalysis, Network | Apple | Part of iOS | On the phone |
 
 Nothing else is added. No third-party analytics SDK and no third-party
 network library are in the controller. The licence texts for the MediaPipe
-frameworks are in the pod folders; keep the OpenCV Model Zoo's Apache 2.0
+frameworks are in the package checkout (Xcode's `SourcePackages` folder under
+DerivedData, or `swift package` output); keep the OpenCV Model Zoo's Apache 2.0
 notice with the SFace package when the app ships.
 
 Not used, on purpose: InsightFace models, which are licensed for

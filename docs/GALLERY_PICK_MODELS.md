@@ -17,7 +17,7 @@ photo, face measurement or embedding leaves the phone for any of these models.
 
 | Framework | What it does | Source and version | Licence |
 |---|---|---|---|
-| MediaPipe Tasks Vision for iOS (CocoaPods `MediaPipeTasksVision` and `MediaPipeTasksCommon`) | Runs the three MediaPipe models above | Google, version 0.10.21. https://github.com/google-ai-edge/mediapipe | Apache License 2.0 (LICENSE file ships in each pod) |
+| MediaPipe Tasks Vision for iOS (Swift package products `MediaPipeTasksVision` and `MediaPipeTasksCommon`) | Runs the three MediaPipe models above | Google, version 1.4.0, pinned. https://github.com/google-ai-edge/mediapipe | Apache License 2.0 (LICENSE file ships in the package) |
 
 No OpenCV code is bundled on iOS; the SFace model runs through Apple's Core ML.
 

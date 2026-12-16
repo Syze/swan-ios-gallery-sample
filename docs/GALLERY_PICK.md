@@ -232,10 +232,13 @@ no access to the photo library, the photo bytes, or any on-device vision. All of
 that is native work in your app. The web layer cannot do any of it and will
 simply wait if it is missing.
 
-`native-samples/ios/ViewController.swift` is a complete, working implementation
-of everything below — roughly 1,900 lines. **The intended path is to lift it and
-adapt it**, not to rewrite it from this specification. It is the same code the
-component was developed and tested against.
+`native-samples/` is a complete, working implementation of everything below:
+`ViewController.swift` hosts the page and answers its messages, and the scan
+files beside it (about 8,900 lines in all; see GALLERY_PICK_IOS_CONTROLLER.md
+for what each does) do the library scan, matching, scoring and photo
+delivery. **The intended path is to lift the folder and adapt it**, not to
+rewrite it from this specification. It is the same code the component was
+developed and tested against.
 
 ### Frameworks
 
@@ -243,6 +246,7 @@ component was developed and tested against.
 |---|---|
 | `Photos` / `PhotosUI` | Enumerating the library, fetching image data, the limited-access picker. **Link `PhotosUI` explicitly** (Link Binary With Libraries, or `-framework PhotosUI` in Other Linker Flags): the picker call is an extension on `PHPhotoLibrary` that Swift does not auto-link, and without the framework loaded the call throws `unrecognized selector` and ends the app. |
 | `Vision` | Face detection, face feature prints, body-pose joints |
+| `MediaPipeTasksVision` | The expression, face cover and object models. Comes only as Google's Swift package (`https://github.com/google-ai-edge/mediapipe`, pin the exact version 1.4.0), which needs Xcode 27 or later. The MediaPipe CocoaPod is deprecated by Google and does not build on Xcode 27, so there is no pod route; a host on CocoaPods adds this one Swift package beside its pods, the two coexist. See GALLERY_PICK_IOS_CONTROLLER.md. |
 | `SensitiveContentAnalysis` | Filtering explicit photos (iOS 17+, optional) |
 | `WebKit` | The WebView, the bridge, the custom photo scheme |
 
@@ -1076,7 +1080,7 @@ flags is never streamed, never appears in the grid, and is not included in the
 completion message.
 
 This is implemented in the reference host — see `isSensitiveContent(_:)` in
-`ViewController.swift`. **You must add the entitlement below for it to do
+`GalleryScan.swift`. **You must add the entitlement below for it to do
 anything.**
 
 **This is best-effort and cannot be relied upon.** It runs only when *all* of the
@@ -1220,7 +1224,47 @@ Every release has its own address, for example
   reference host logs it.
 - **Each release says whether `ViewController.swift` needs updating.**
 
-### 1.3.22 — 10 December 2026 — production
+### 1.3.21 — 16 December 2026 — production
+
+The production release after 1.3.20: every dev CDN release from 1.3.21
+(1 December) to 1.3.47 below, in one build. The dev CDN's numbers run on
+their own; this 1.3.21 and the one of 1 December are different builds.
+
+**Controller:** update required. Take the whole of `native-samples/`, replace
+the MediaPipe CocoaPod with Google's Swift package (exact version 1.4.0,
+product `MediaPipeTasksVision`; Xcode 27 or later) and link `PhotosUI`. The
+MediaPipe CocoaPod is deprecated by Google and does not build on Xcode 27, so
+there is no pod route for it; a host on CocoaPods adds this one Swift package
+beside its pods. See 1.3.32, 1.3.33, 1.3.38, 1.3.44, 1.3.45 and 1.3.47 below
+for why.
+
+**Flow:** the per-type picker, guide screens (with full access, one of its own
+per empty type with a tips card), bottom bar, one progress ring, "Search more
+photos" and "Load more", swap on tap, "Take it now" on a full type, the 9:16
+selfie camera, the seated depth read, the reworded screens and slides, and
+the text and image configuration, as the entries below describe.
+
+### 1.3.47 — 15 December 2026
+
+**Controller:** update needed. MediaPipe now comes from Google's Swift package
+(`https://github.com/google-ai-edge/mediapipe`, exact version 1.4.0, product
+`MediaPipeTasksVision`) instead of the deprecated CocoaPod, whose targets
+Xcode 27 refuses to build. Remove the pod, add the package to your target and
+take `FaceCover.swift`, `FaceExpression.swift` and `BodyObjects.swift` from
+`native-samples/`. Needs Xcode 27 or later. Page: "Take it now" on a type
+that is already full now opens the camera (it closed at once since 1.3.45);
+see `CHANGELOG.md`.
+
+### 1.3.46 — 10 December 2026
+
+**Controller:** no update needed. Two analytics events for the 1.3.45
+screens: `type_guide_tips_opened` when the (i) on a full-access guide screen
+opens the tips card, and `topup_not_picked` when a camera shot for a type
+already full is left in the grid unpicked. `native-samples/` is level with
+the reference app again (`GroupCrop.swift` and the group-crop code since
+1.3.33 were missing); a host on the reference app's files has nothing to do.
+
+### 1.3.45 — 10 December 2026
 
 The production release after 1.3.21: dev CDN releases 1.3.43 and 1.3.44
 below and the "Load more" crop fix, in one build.
@@ -1237,6 +1281,22 @@ instead of a square one.
 **Flow:** the screens to the design, the automatic full-screen selfie, the
 seated depth read, swap on tap, "Load more" reaching further back and the
 wider selfie guide, as 1.3.44 and 1.3.43 below describe.
+
+**Flow**
+
+- With full photo access, a type the search left empty shows a guide screen of
+  its own, one each for the selfie, the front and the side, with the per-type
+  bar: the progress pill, the plus menu ("Load more", "Take it now") and Next.
+  The heading says none were found; its (i) opens a tips card with the type's
+  example photos and tips (`photoTypeGuidePage` keys, see the text guide).
+  Limited access keeps the guide with its camera button
+  (`FULL_ACCESS_TYPE_GUIDE`).
+- "Take it now" is on offer on a full per-type screen too; the shot lands in
+  the grid unpicked, and a tap on it swaps it in (`TAKE_WHEN_FULL`).
+- With full access, a "Load more" pass that brings no photo of the type on
+  screen says so ("We couldn't find any recent side-view images of you.
+  Please take them live."; keys `pickerPage.searchMoreNone<Type>Text`,
+  `LOAD_MORE_NONE_NOTICE`).
 
 ### 1.3.44 — 10 December 2026
 
@@ -1290,19 +1350,6 @@ instead of a square one.
 - The selfie's caption pill says "Preparing face guide…" while the guide
   loads, and the guide-unavailable line when the shutter is shown instead
   (`SELFIE_CAPTION_STATES`).
-
-### 1.3.21 — 9 December 2026 — production
-
-The production release after 1.3.20: every dev CDN release from 1.3.21
-(1 December) to 1.3.42 below, in one build. The dev CDN's numbers run on
-their own; this 1.3.21 and the one of 1 December are different builds.
-
-**Controller:** update required. Take the whole of `native-samples/`; link
-`PhotosUI`. See 1.3.32, 1.3.33 and 1.3.38 below for why.
-
-**Flow:** the per-type picker, guide screens, bottom bar, one progress ring,
-"Search more photos", the reworded screens and slides, and the text and image
-configuration, as the entries below describe.
 
 ### 1.3.42 — 9 December 2026
 
@@ -2047,7 +2094,7 @@ The release live before versioning began.
 
 | | |
 |---|---|
-| Reference host | `native-samples/ios/ViewController.swift` — a complete, working implementation of every message in this document |
+| Reference host | `native-samples/` — `ViewController.swift` and the scan files beside it, a complete, working implementation of every message in this document |
 | Full list of text keys | `GALLERY_PICK_TEXT_CONFIG.md` |
 
 The reference host is the answer to most questions here. If a payload shape in
