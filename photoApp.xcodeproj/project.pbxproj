@@ -112,10 +112,10 @@
 				Base,
 			);
 			mainGroup = EABAADA7304F28B500BE8F4B;
+			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				EAMP000000000000000000A1 /* XCRemoteSwiftPackageReference "mediapipe" */,
 			);
-			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = EABAADB1304F28B500BE8F4B /* Products */;
 			projectDirPath = "";
@@ -154,8 +154,8 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 61;
-				DEVELOPMENT_TEAM = N4TJHV397F;
+				CURRENT_PROJECT_VERSION = 45;
+				DEVELOPMENT_TEAM = 6W2LQA6VYU;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = photoApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SWAN;
@@ -177,7 +177,7 @@
 					"-framework",
 					PhotosUI,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-test-internal";
+				PRODUCT_BUNDLE_IDENTIFIER = com.ios.swan;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -314,8 +314,8 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 61;
-				DEVELOPMENT_TEAM = N4TJHV397F;
+				CURRENT_PROJECT_VERSION = 45;
+				DEVELOPMENT_TEAM = 6W2LQA6VYU;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = photoApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = SWAN;
@@ -337,7 +337,7 @@
 					"-framework",
 					PhotosUI,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.ios.swan-test-internal";
+				PRODUCT_BUNDLE_IDENTIFIER = com.ios.swan;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
