@@ -14,9 +14,9 @@ package dependency of the app target (last row), not a pod.
 | `ViewController.swift` | Settings, hosts the web page, answers its messages; `handleCallback` receives the flow's callbacks. |
 | `GallerySettings.swift` | The scan's tuning values (gates, curves, limits) and the small rules that read them. |
 | `GalleryScan.swift`, `LibraryScan.swift` | The library scan: the reference selfie, photo access, each photo, the iCloud pass, the end-of-scan checks, the results. |
-| `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. A photo with no face on the render gets a second look at the head, cut from the largest copy on the phone (`scanFaceRetryEnabled`). |
+| `FaceVision.swift` | Loads photos, checks the selfie, matches faces, checks the body. A photo with no face on the render gets a second look at the head, cut from the largest copy on the phone. |
 | `MuseScore.swift` | Scores a matched photo for the Muse (the selfie score and its gates). |
-| `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie (`captureIdentityCheck`, `GallerySettings.swift`); a side passes under `sessionRescueMaxDistance` (`captureSideRescueEnabled`), and a shot with no face gets a second look at the head (`captureFaceRetryEnabled`). |
+| `GalleryPhotos.swift` | Serves photos to the page: thumbnails, originals, captures, analysis. A camera shot is judged as the scan would, and must be the shopper in the selfie; a side passes under `sessionRescueMaxDistance` (`GallerySettings.swift`), and a shot with no face gets a second look at the head. |
 | `Helpers.swift` | Small shared helpers. |
 | `SwanEnvironment.swift` | The values that differ between a sandbox and a production build: page URL, session URL, key, scan report. |
 | `ScanReport.swift` | Posts a JSON report of each scan to Swan's scan ingest; `SwanEnvironment` turns it off. |
@@ -82,7 +82,8 @@ Every step of finding and filtering photos is on the device:
    The small copy's shoulders and face angle say front, side or unsure, and
    full copies are fetched from a pool by need: sides first while fewer than
    `cloudSideEnough` are in, clear fronts last once `cloudFrontEnough` are in
-   and, with `cloudFrontSkipWhenEnough`, not at all (`cloudTypeFromPreview`).
+   and, with `cloudFrontSkipWhenEnough`, not at all (`cloudTypeFromPreview`)
+   until a further pass for the same selfie (`cloudFrontFetchOnFurtherPass`).
    A match from the last scan for the email is replayed without a download
    when the scan store's face vectors still match the selfie
    (`cloudReplayMatches`, `ReplayStore`), so a further pass reaches new photos.
@@ -90,7 +91,7 @@ Every step of finding and filtering photos is on the device:
    Downloads still queued when that wait ends are cancelled; nothing is
    fetched once the scan is over.
 2. Faces are found with Apple Vision. Group photos, photos with other people or
-   an animal beside the shopper (`animalBesideDrops`),
+   an animal beside the shopper,
    faces too small, and photos that are not head to toe are dropped here. One
    exception: a side cut at the knee (head, both knees, no ankle, shoulders
    turned) passes as a knee-length side and is sent with `kneeUp: true`, which
@@ -150,8 +151,8 @@ Every step of finding and filtering photos is on the device:
    0 to 1: Tier A at 0.60, usable down to 0.45. A body under 400 px tall,
    blurred, a quarter or more under objects, or in a loose outfit is not
    usable; one whose torso width could not be read keeps its T but gets no
-   tier, so it is never pre-selected (`torsoUnreadNoTier`); so does one that
-   sits (`sittingNoTier`), read first from the flat joints and, for a photo
+   tier, so it is never pre-selected; so does one that
+   sits, read first from the flat joints and, for a photo
    about to get a tier, from Vision's 3D body pose, where a thigh swung past
    55° from the torso line or a knee bent under 55° means sitting whatever
    the camera angle (`sittingDepthEnabled`). A true profile,
@@ -161,8 +162,7 @@ Every step of finding and filtering photos is on the device:
    scored and picked; a side turned 45–70°, where the near arm covers the
    torso, takes a neutral torso and Tier B at most when it stands head to toe
    with its legs read (`sideTorsoNeutralEnabled`, `sideTorsoNeutral`); the arms take the torso's fit there, and the
-   loose-garment legs check is skipped, since the legs stack side-on
-   (`looseGarmentSkipsProfiles`). The face
+   loose-garment legs check is skipped, since the legs stack side-on. The face
    filters do not apply to these photos. The mean colour of the top and the
    trousers is sent with each, so the page can tell two outfits apart. Each
    match also gets an order for the grid: Tier A above
@@ -209,7 +209,7 @@ Only when the user taps Build, and only to Swan's servers:
 - The photos the user has selected, as the original files, plus the paired
   video of a Live Photo. A front or side in which the shopper is small in the
   with other people in it, scored from the shopper's crop, goes as that crop
-  instead (`uploadCropEnabled`, `uploadCropGroupOnly`): the box the scan decided
+  instead (`uploadCropGroupOnly`): the box the scan decided
   at match time, cut from the full-size file, as a JPEG with the file's camera
   metadata, without its depth data. With the others all on one side of the
   shopper, the box is the photo cut at that side only, full height with the view

@@ -1,8 +1,8 @@
 import UIKit
 import Vision
 
-/// A photo with other people in it, cropped to the shopper with the others painted out — see
-/// `groupCropEnabled` in `GallerySettings.swift`. The crop is framed on the shopper's body joints and face,
+/// A photo with other people in it, cropped to the shopper with the others painted out (the
+/// `groupCrop*` values in `GallerySettings.swift`). The crop is framed on the shopper's body joints and face,
 /// so the usual gates and scores read it as a photo of one person; the full photo is what the page shows
 /// and uploads. Vision separates at most four people, and its masks are clean for the person in front and
 /// rough for anyone behind, so the crop is framed on joints, not on the mask.

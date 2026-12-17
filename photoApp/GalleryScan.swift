@@ -2,6 +2,7 @@
 
 import UIKit
 import Photos
+import CoreTelephony
 import Vision
 import SensitiveContentAnalysis
 
@@ -81,8 +82,8 @@ extension ViewController {
 
             self.lastReferenceBlended = 1
 
-            // The other usable frames join the reference — see `blendReferenceFrames`.
-            if Self.blendReferenceFrames, frames.count > 1 {
+            // The other usable frames join the reference.
+            if frames.count > 1 {
                 var blended = embedding
                 var used = [chosen.index]
                 var spread: Float = 0
@@ -107,8 +108,8 @@ extension ViewController {
             // The expression reader and hand detector load on first use; paid here
             // rather than on the first match. Nothing is kept from either pass.
             FaceExpression.warmUp()
-            if Self.coverReadEnabled { FaceCover.warmUp() }
-            if Self.fullLengthScoreV2 && Self.objectReadEnabled { BodyObjects.warmUp() }
+            FaceCover.warmUp()
+            BodyObjects.warmUp()
             let warmHands = VNDetectHumanHandPoseRequest()
             try? VNImageRequestHandler(cgImage: selfieCG, orientation: .up, options: [:]).perform([warmHands])
 
@@ -163,17 +164,36 @@ extension ViewController {
     /// The shopper has asked the phone to save data — Low Data Mode on mobile data
     /// or on this Wi-Fi network. The scan then downloads nothing to size a photo.
     static var lowDataMode: Bool { pathMonitor.currentPath.isConstrained }
-    /// Whether a matched photo's original is still sized over the network in Low
-    /// Data Mode. Off hides such photos as "low data".
-    static let sizeOriginalsInLowDataMode = true
-
+    /// The link the scan ran on, for the report: wifi, cellular, wired, other or offline,
+    /// with "+lowData" when Low Data Mode is on for it.
+    static var networkType: String {
+        let path = pathMonitor.currentPath
+        guard path.status == .satisfied else { return "offline" }
+        let kind = path.usesInterfaceType(.wifi) ? "wifi" : path.usesInterfaceType(.cellular) ? "cellular/" + cellularGeneration
+            : path.usesInterfaceType(.wiredEthernet) ? "wired" : "other"
+        return path.isConstrained ? kind + "+lowData" : kind
+    }
+    /// The mobile radio in use as a generation: 5G, 4G, 3G, 2G or unknown. iOS gives
+    /// no Wi-Fi name or speed without location permission, so Wi-Fi stays "wifi".
+    static var cellularGeneration: String {
+        let radios = CTTelephonyNetworkInfo().serviceCurrentRadioAccessTechnology?.values.map { $0 } ?? []
+        guard let radio = radios.first else { return "unknown" }
+        switch radio {
+        case CTRadioAccessTechnologyNR, CTRadioAccessTechnologyNRNSA: return "5G"
+        case CTRadioAccessTechnologyLTE: return "4G"
+        case CTRadioAccessTechnologyWCDMA, CTRadioAccessTechnologyHSDPA, CTRadioAccessTechnologyHSUPA,
+             CTRadioAccessTechnologyCDMAEVDORev0, CTRadioAccessTechnologyCDMAEVDORevA, CTRadioAccessTechnologyCDMAEVDORevB,
+             CTRadioAccessTechnologyeHRPD: return "3G"
+        case CTRadioAccessTechnologyGPRS, CTRadioAccessTechnologyEdge, CTRadioAccessTechnologyCDMA1x: return "2G"
+        default: return "unknown"
+        }
+    }
     /// What sizing a matched photo's original found.
     enum OriginalCheck {
         case fits(bytes: Int, downloaded: Bool)
         case tooLarge(downloaded: Bool)
         case unavailable(Original.Unavailable)
         /// Only in iCloud, and not downloaded because Low Data Mode is on.
-        case lowData
     }
 
     /// Sizes a matched photo's original so the grid shows only sendable photos. An
@@ -183,7 +203,6 @@ extension ViewController {
         case .success(let bytes): return .fits(bytes: bytes, downloaded: false)
         case .failure(.tooLarge): return .tooLarge(downloaded: false)
         case .failure:
-            guard Self.sizeOriginalsInLowDataMode || !Self.lowDataMode else { return .lowData }
             switch Original.size(for: asset, allowNetwork: true) {
             case .success(let bytes): return .fits(bytes: bytes, downloaded: true)
             case .failure(.tooLarge): return .tooLarge(downloaded: true)
@@ -250,10 +269,27 @@ extension ViewController {
         // Captured for this scan: a scan started on top of this one opens its own,
         // and the two never share a dictionary.
         let store = scanStore
+        // The cap — see `scanPhotoCap`: photos the store already judged are walked (it
+        // decides them without a load); the newest unjudged ones fill the cap; the rest wait.
+        var libraryLeft = 0
+        if ViewController.scanPhotoCap > 0 {
+            var kept: [PHAsset] = []
+            var fresh = 0
+            for asset in assets {
+                if store?.record(for: asset) == nil {
+                    if fresh >= ViewController.scanPhotoCap { libraryLeft += 1; continue }
+                    fresh += 1
+                }
+                kept.append(asset)
+            }
+            assets = kept
+        }
+        let furtherPass = scanPasses > 0
+        scanPasses += 1
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             LibraryScan(controller: self, assets: assets, monthsBack: monthsBack, generation: generation,
-                        store: store, startedAt: startedAt).run()
+                        store: store, startedAt: startedAt, furtherPass: furtherPass, libraryLeft: libraryLeft).run()
         }
     }
 }

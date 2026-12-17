@@ -16,13 +16,13 @@ final class ScanStore {
     /// Bump when a rule changes the stored verdicts, so old records are ignored and rebuilt.
     /// The two iCloud verdicts need no bump: they carry the gate values they were judged with
     /// (`cloudGate`), and go stale on their own when those change.
-    static let rulesVersion = 14
+    static let rulesVersion = 15
 
     /// Why a photo was judged. Nothing that depends on the selfie is stored.
     enum Verdict: String, Codable {
         /// Decided from the photo alone; the selfie plays no part.
         case noFace, group, faceTooSmall, otherPeople, animal, notFullBody, unusableFace, tooLarge, sensitive
-        /// No face on the render, and none on the head crop either — see `scanFaceRetryEnabled`.
+        /// No face on the render, and none on the head crop either.
         /// A plain `noFace` is from before the second look existed, and gets it once.
         case noFaceChecked
         /// iCloud-only photo whose thumbnail showed no selfie or standing person.

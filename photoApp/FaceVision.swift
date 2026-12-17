@@ -46,7 +46,7 @@ extension ViewController {
     static let fullResPixels: CGFloat = 4096
 
     /// What one photo load found, as a value, so a photo can be decoded on another
-    /// queue (see `decodeAhead`) and its outcome applied on the scan queue.
+    /// queue (the next photo decodes while Vision works on this one) and its outcome applied on the scan queue.
     struct LoadResult {
         var image: UIImage?
         var note = ""
@@ -54,6 +54,9 @@ extension ViewController {
         var thumbnail: UIImage?
         /// Came down from iCloud in this scan, so a bigger copy must come the same way.
         var fromCloud = false
+        /// Photos flagged the asset as in iCloud on the network-off request: a bigger copy
+        /// than the phone's reduced one has to be fetched (`cloudLargerForPhoneCopy`).
+        var inCloud = false
         /// Why an iCloud fetch returned nothing: `diskFull`, `timedOut` or `other`,
         /// so analytics can tell a full phone from a slow connection.
         var cloudFailure: String?
@@ -96,6 +99,7 @@ extension ViewController {
             inCloud = info?[PHImageResultIsInCloudKey] as? Bool ?? false
         }
 
+        out.inCloud = inCloud
         if result == nil {
             out.note = inCloud ? "in iCloud, no copy on the phone" : "not flagged as iCloud"
         }
@@ -290,10 +294,10 @@ extension ViewController {
             return ("several-faces-in-selfie", "\(others.count + 1) faces in frame")
         }
 
-        // MediaPipe on the head crop, as the scan reads it (see `selfieCheckMediaPipe`).
+        // MediaPipe on the head crop, as the scan reads it.
         // The crop is cut from the stored bitmap, so only an upright image is read.
         var expression: FaceExpression?
-        if Self.selfieCheckMediaPipe, image.imageOrientation == .up {
+        if image.imageOrientation == .up {
             let rect = MuseScore.headBox(main.boundingBox).pixels(in: cgImage).integral
             if let crop = cgImage.cropping(to: rect) { expression = FaceExpression.read(headCrop: crop) }
         }
@@ -331,7 +335,7 @@ extension ViewController {
         case group(faceCount: Int)
         case faceTooSmall(pixels: Int)
         case otherPeople(body: BodyCheck)
-        /// An animal beside the shopper — see `animalBesideDrops`.
+        /// An animal beside the shopper, read like a second person.
         case animal(label: String, body: BodyCheck)
         case notFullBody(body: BodyCheck)
         case scored(distances: [Float], body: BodyCheck, type: PhotoType, museScore: MuseScore?)
@@ -387,7 +391,7 @@ extension ViewController {
         var zone = face.boundingBox.insetBy(dx: -face.boundingBox.width * 0.15, dy: -face.boundingBox.height * 0.15)
         timed("score.hands") {
             if let (crop, zoneInCrop) = FaceRecognizer.crop(image, around: zone,
-                                                                                  scale: Self.handNearFaceDrops ? Self.handsNearCropScale : Self.handsCropScale) {
+                                                                                  scale: Self.handsNearCropScale) {
                 try? VNImageRequestHandler(cgImage: crop, orientation: .up, options: [:]).perform([hands])
                 zone = zoneInCrop
             } else {
@@ -402,10 +406,10 @@ extension ViewController {
             }
         }
         let handOnFace = handIn(zone)
-        // The same count over the wider area — see `handNearFaceDrops`.
+        // The same count over the wider area.
         let grow = Self.handNearFaceScale - 1
         let nearZone = zone.insetBy(dx: -zone.width * grow / 2, dy: -zone.height * grow / 2)
-        let handNearFace = Self.handNearFaceDrops && handIn(nearZone)
+        let handNearFace = handIn(nearZone)
 
         // The outfit (see `MuseScore.outfitMultiplier`): formal-wear labels over the
         // whole render, busyness from the clothing below the face.
@@ -423,21 +427,17 @@ extension ViewController {
         if torsoRect.width > 8, torsoRect.height > 8, let torsoCrop = image.cropping(to: torsoRect) {
             busy = timed("score.busy") { MuseScore.busyness(of: torsoCrop) }
         }
-        // Document facts (see `documentReadEnabled`): the whole-photo labels from
-        // above and Vision's document segmentation.
-        var document: MuseScore.DocumentRead?
-        if Self.documentReadEnabled {
-            let docLabels = (whole.results ?? []).filter { Self.documentLabels.contains($0.identifier) && $0.confidence >= 0.01 }
-                .map { (label: $0.identifier, confidence: $0.confidence) }
-            let page = VNDetectDocumentSegmentationRequest()
-            timed("score.text") { try? handler.perform([page]) }
-            let found = page.results?.first
-            let pageBox = found?.boundingBox ?? .zero
-            document = MuseScore.DocumentRead(docConfidence: found?.confidence ?? 0,
+        // Document facts: the whole-photo labels from above and Vision's document segmentation.
+        let docLabels = (whole.results ?? []).filter { Self.documentLabels.contains($0.identifier) && $0.confidence >= 0.01 }
+            .map { (label: $0.identifier, confidence: $0.confidence) }
+        let page = VNDetectDocumentSegmentationRequest()
+        timed("score.text") { try? handler.perform([page]) }
+        let found = page.results?.first
+        let pageBox = found?.boundingBox ?? .zero
+        let document = MuseScore.DocumentRead(docConfidence: found?.confidence ?? 0,
                                               docArea: Float(pageBox.width * pageBox.height),
                                               faceInDoc: pageBox.contains(CGPoint(x: face.boundingBox.midX, y: face.boundingBox.midY)),
                                               docLabels: docLabels)
-        }
         // Join the expression read started above.
         expressionGroup.wait()
         expression = expressionResult
@@ -459,7 +459,7 @@ extension ViewController {
         lastScanFaceRetry = nil
         lastCropBox = nil
         lastTrace = [:]
-        // The crop of a group photo runs through here too (`groupCropScale` set) — see `groupCropEnabled`.
+        // The crop of a group photo runs through here too (`groupCropScale` set).
         let onCrop = groupCropScale != nil
         if !onCrop { lastGroupCropped = false }
         guard let reference = referenceEmbedding, let recognizer = Self.faceRecognizer,
@@ -477,11 +477,11 @@ extension ViewController {
 
         var allFaces = request.results ?? []
         // No face on the render: one more look at the head alone, placed by the body
-        // pose — see `scanFaceRetryEnabled`. The face it finds reads from its own
+        // pose. The face it finds reads from its own
         // enlarged crop (`embed` below) and clears the size floor on the copy it was cut from.
         var retry: HeadCropFace?
         var retrySourceWidth: CGFloat = 0
-        if allFaces.isEmpty, Self.scanFaceRetryEnabled,
+        if allFaces.isEmpty,
            let found = timed("faceRetry", { scanHeadCropFace(in: cgImage, orientation: Self.cgOrientation(image.imageOrientation), asset: asset) }) {
             retry = found.face
             retrySourceWidth = found.sourceWidth
@@ -516,19 +516,30 @@ extension ViewController {
                 largerLoaded = true
                 // `loadPhotoResult`, not `loadPhoto`: the latter would overwrite
                 // `lastLoadFromCloud`, which the fetch below reads.
-                largerCache = loadPhotoResult(asset: asset, pixels: Self.fullResPixels).image?.cgImage
+                let largerLoad = loadPhotoResult(asset: asset, pixels: Self.fullResPixels)
+                largerCache = largerLoad.image?.cgImage
                     .flatMap { $0.width > cgImage.width ? $0 : nil }
                 // A photo that came from iCloud has no bigger copy on the phone. Fetch
                 // one just large enough for the face floor, not the full original.
+                // The same when the scan render came from the phone's reduced copy and the
+                // original is in iCloud: with "Optimise iPhone Storage" that copy answers the
+                // scan render without the iCloud flag, and nothing bigger is on the phone.
                 // Not past the iCloud pass's limit — see `cloudHardStop`.
+                let phoneCopyInCloud = Self.cloudLargerForPhoneCopy && !lastLoadFromCloud
+                    && (largerLoad.inCloud || largerLoad.localCopy || largerLoad.thumbnail != nil)
+                let fetchBigger = lastLoadFromCloud || phoneCopyInCloud
                 let pastLimit = Self.cloudHardStop && (cloudLargerDeadline.map { Date() > $0 } ?? false)
-                if pastLimit, largerCache == nil, lastLoadFromCloud { cloudLargerSkipped += 1 }
-                if largerCache == nil, lastLoadFromCloud, Self.cloudDownloadsAllowed, !pastLimit {
+                if pastLimit, largerCache == nil, fetchBigger { cloudLargerSkipped += 1 }
+                if largerCache == nil, fetchBigger, Self.cloudDownloadsAllowed, !pastLimit {
+                    if phoneCopyInCloud { lastTrace["largerFrom"] = "iCloud: the scan render was the phone's reduced copy" }
                     let ratio = faces.map(\.boundingBox.width).max() ?? 0
                     let needed = min(Self.fullResPixels, max(Self.loadPixels * 1.5, Self.minFacePixels / max(ratio, 0.01) * 1.25))
                     let fetched = loadFromCloudResult(asset: asset, pixels: needed, timeout: Self.cloudTimeoutNow)
                     largerCache = fetched.image?.cgImage.flatMap { $0.width > cgImage.width ? $0 : nil }
-                    if largerCache != nil { cloudLargerDownloads += 1 }
+                    if largerCache != nil {
+                        cloudLargerDownloads += 1
+                        if phoneCopyInCloud { cloudLargerPhoneCopy += 1 }
+                    }
                 }
             }
             return largerCache
@@ -536,10 +547,10 @@ extension ViewController {
 
         // Several faces are a group unless every one is the shopper, a mirror shot.
         lastShopperFaces = 1
-        if Self.requireSingleFace && faces.count > 1 {
+        if faces.count > 1 {
             // Past `sameShopperFacesMax` the photo is a group; with the crop on it still gets one
             // try when exactly one of up to `groupCropMaxFaces` faces is the shopper's.
-            let cropTry = Self.groupCropEnabled && !onCrop && faces.count <= Self.groupCropMaxFaces
+            let cropTry = !onCrop && faces.count <= Self.groupCropMaxFaces
             guard faces.count <= Self.sameShopperFacesMax || cropTry else { return .group(faceCount: faces.count) }
             // Without a store the first miss ends the loop. With one, every face's vector
             // is kept, so the next scan can re-judge the group without loading the photo.
@@ -619,24 +630,21 @@ extension ViewController {
             return distances
         }
 
-        // Match before pose (see `matchBeforePose`): a face clearly not the shopper's
-        // returns here with an empty body. It never reaches the grid either way.
-        var quick: [Float]?
-        if Self.matchBeforePose {
-            quick = score(from: cgImage)
-            if let quick {
-                let best = quick.min() ?? 1
-                lastTrace["distanceQuick"] = (Double(best) * 1000).rounded() / 1000
-                if best >= Self.gapCutCeiling && (widest >= Self.fullResFaceBelow || best >= Self.earlyNoMatchSmallFace) {
-                    lastEarlyNoMatch = true
-                    let unchecked = BodyCheck.unseen(people: 1)
-                    let ratio = Self.faceRatio(boxWidth: faces.map(\.boundingBox.width).max() ?? 0, in: cgImage)
-                    lastEyeSpacing = nil
-                    lastTrace["why"] = "face too far from the selfie before pose (at or over \(Self.gapCutCeiling))"
-                    return .scored(distances: quick, body: unchecked,
-                                   type: Self.photoType(faceRatio: ratio, yaw: faces.first?.yaw?.doubleValue, body: unchecked),
-                                   museScore: nil)
-                }
+        // Match before pose: a face clearly not the shopper's returns here with an
+        // empty body. It never reaches the grid either way.
+        var quick: [Float]? = score(from: cgImage)
+        if let quick {
+            let best = quick.min() ?? 1
+            lastTrace["distanceQuick"] = (Double(best) * 1000).rounded() / 1000
+            if best >= Self.gapCutCeiling && (widest >= Self.fullResFaceBelow || best >= Self.earlyNoMatchSmallFace) {
+                lastEarlyNoMatch = true
+                let unchecked = BodyCheck.unseen(people: 1)
+                let ratio = Self.faceRatio(boxWidth: faces.map(\.boundingBox.width).max() ?? 0, in: cgImage)
+                lastEyeSpacing = nil
+                lastTrace["why"] = "face too far from the selfie before pose (at or over \(Self.gapCutCeiling))"
+                return .scored(distances: quick, body: unchecked,
+                               type: Self.photoType(faceRatio: ratio, yaw: faces.first?.yaw?.doubleValue, body: unchecked),
+                               museScore: nil)
             }
         }
 
@@ -654,9 +662,10 @@ extension ViewController {
 
         // Only the shopper in the photo. The person detector also finds someone with
         // their back to the camera, whom the face gate cannot see.
-        if body.hasOthers && !(onCrop && Self.groupCropSkipsPeopleGate) {
-            // One matched face among people the face gate cannot see: the crop route — see `groupCropEnabled`.
-            if Self.groupCropEnabled, !onCrop, lastShopperFaces == 1 {
+        // A painted-out silhouette on the crop can still be counted as a person, so the crop skips this.
+        if body.hasOthers && !onCrop {
+            // One matched face among people the face gate cannot see: the crop route.
+            if lastShopperFaces == 1 {
                 quick = quick ?? score(from: cgImage)
                 if let distances = quick, let best = distances.min(), best < Self.matchThreshold,
                    let shopper = distances.firstIndex(of: best),
@@ -666,8 +675,8 @@ extension ViewController {
             return .otherPeople(body: body)
         }
         if onCrop && body.hasOthers { lastTrace["peopleOnCrop"] = body.people }
-        // An animal beside the shopper, read like a second person — see `animalBesideDrops`.
-        if Self.animalBesideDrops, let upright = BodyScore.upright(cgImage, Self.cgOrientation(image.imageOrientation)),
+        // An animal beside the shopper, read like a second person.
+        if let upright = BodyScore.upright(cgImage, Self.cgOrientation(image.imageOrientation)),
            let animal = BodyObjects.animalBeside(timed("score.objects") { BodyObjects.readAll(upright: upright) }, ratio: Self.animalBesideRatio) {
             lastTrace["why"] = "\(animal.label) \(twoPlaces(animal.confidence)) beside the shopper"
             return .animal(label: animal.label, body: body)
@@ -690,7 +699,7 @@ extension ViewController {
         let isSelfie = Self.photoType(faceRatio: faceRatio, eyeSpacing: eyeSpacing, yaw: nil, body: body) == .selfie
         // A face cut from a group is not a selfie: the crop must hold the body.
         if onCrop && isSelfie { lastTrace["why"] = "the crop reads as a selfie (no lower joints)"; return .notFullBody(body: body) }
-        if Self.requireFullBody && !isSelfie && !body.isHeadToToe {
+        if !isSelfie && !body.isHeadToToe {
             // Legs seen but not enough of them: one more look at the larger render,
             // only when the face already matches, so strangers cost nothing extra.
             guard body.headSeen, body.lowerJoints >= 1,
@@ -735,22 +744,22 @@ extension ViewController {
         let bestNow = scored.min() ?? 1
         if bestNow < Self.matchThreshold || (Self.sessionRescueEnabled && type == .side && bestNow < Self.sessionRescueMaxDistance) {
             museScore = timed("score") {
-                let context = museContext(face: faces[0], in: cgImage, handler: handler, readCover: Self.coverReadEnabled && type == .selfie)
-                // The selfie gates' inputs (see `selfieGatesV2`). Camera data is read
+                let context = museContext(face: faces[0], in: cgImage, handler: handler, readCover: type == .selfie)
+                // The selfie gates' inputs. Camera data is read
                 // from the original on the phone.
                 var gates: MuseScore.SelfieGates?
-                if Self.selfieGatesV2, type == .selfie {
+                if type == .selfie {
                     let camera = timed("score.camera") { Original.camera(for: asset) }
                     gates = MuseScore.SelfieGates(eyeSpacingOriginal: eyeSpacing.map { Float($0) },
                                                   originalScale: Float(originalScale),
                                                   originalLongSide: Float(max(asset.pixelWidth, asset.pixelHeight)),
                                                   camera: camera)
                 }
-                // The full-length body score (see `fullLengthScoreV2`).
+                // The full-length body score.
                 var bodyScore: BodyScore?
-                if Self.fullLengthScoreV2, type != .selfie, let bodyObservation {
+                if type != .selfie, let bodyObservation {
                     var objects: [BodyObjects.Object] = []
-                    if Self.objectReadEnabled, let upright = BodyScore.upright(bodyImage, bodyOrientation) {
+                    if let upright = BodyScore.upright(bodyImage, bodyOrientation) {
                         objects = timed("score.objects") { BodyObjects.read(upright: upright) }
                     }
                     bodyScore = timed("score.body") { BodyScore(image: bodyImage, orientation: bodyOrientation, body: bodyObservation,
@@ -764,8 +773,8 @@ extension ViewController {
                                                          document: context.document, body: bodyScore) }
             }
         }
-        // Where the photo is shown and sent from — see `uploadCropEnabled`.
-        lastCropBox = Self.uploadCropEnabled ? cropBox(type: type) : nil
+        // Where the photo is shown and sent from.
+        lastCropBox = cropBox(type: type)
         if let crop = lastCropBox { lastTrace["crop"] = Self.cropTrace(crop) }
         return .scored(distances: scored, body: body, type: type, museScore: museScore)
     }
@@ -779,7 +788,7 @@ extension ViewController {
         return distances[order[1]] - distances[best] >= groupCropClosestGap ? best : nil
     }
 
-    /// The crop route for a photo with other people in it — see `groupCropEnabled`. The shopper's crop
+    /// The crop route for a photo with other people in it. The shopper's crop
     /// (`GroupCrop.shopper`) is put through `matchPerson` again as a photo of one person, with the render's
     /// pixel scale, no larger render and no further crop. Returns that outcome when the crop was scored;
     /// nil when no crop could be made or the crop failed a gate, with the reason under
@@ -811,7 +820,7 @@ extension ViewController {
         // The outer photo's state, back in place when the crop fails, so the store and the trace see the full photo.
         let outer = (trace: lastTrace, embeddings: lastEmbeddings, shopperFaces: lastShopperFaces, earlyNoMatch: lastEarlyNoMatch)
         // The shopper's crop from `render`, through `matchPerson` as a photo of one person. Nil when no crop could be made.
-        // The crop's place in the render, as the photo's crop box when the crop is scored — see `uploadCropEnabled`.
+        // The crop's place in the render, as the photo's crop box when the crop is scored.
         var cropBox: CGRect?
         func scoreCrop(_ render: CGImage) -> PhotoOutcome? {
             guard let crop = timed("groupCrop", { GroupCrop.shopper(in: render, face: faces[shopper].boundingBox,
@@ -844,7 +853,7 @@ extension ViewController {
             return outcome
         }
         guard var outcome = scoreCrop(upright) else { return nil }
-        // Legs seen but no ankle: one more crop from the larger copy, as the whole-photo retry — see `requireFullBody`.
+        // Legs seen but no ankle: one more crop from the larger copy, as the whole-photo retry.
         if case .notFullBody(let body) = outcome, body.headSeen, body.lowerJoints >= 1, renderTimes < Self.groupCropRetryTimes,
            let render = largerRender(times: Self.groupCropRetryTimes) {
             trace["firstTry"] = lastTrace
@@ -853,7 +862,7 @@ extension ViewController {
         }
         if case .scored = outcome {
             // Shown and sent as the crop itself, not a box read on the crop.
-            lastCropBox = Self.uploadCropEnabled ? cropBox : nil
+            lastCropBox = cropBox
             if let crop = lastCropBox {
                 lastTrace["crop"] = Self.cropTrace(crop)
                 print("  \u{2702}\u{fe0f} crop kept for the page and the upload — \(Int(crop.width * 100))% of the width, \(Int(crop.height * 100))% of the height")
@@ -885,15 +894,13 @@ extension ViewController {
     }
 
     /// The garment caps a photo's labels call for — see `garmentCaps` — and whether a loose
-    /// garment was named (`looseGarmentLabels`). Nil with both switches off or nothing hit.
+    /// garment was named (`looseGarmentLabels`). Nil when nothing hit.
     static func garmentCaps(for outfit: MuseScore.Outfit) -> BodyScore.Caps? {
-        guard garmentCapsEnabled || looseGarmentGateEnabled else { return nil }
         var caps = BodyScore.Caps()
-        if looseGarmentGateEnabled,
-           let loose = outfit.garments.filter({ looseGarmentLabels.contains($0.label) && $0.confidence >= looseGarmentLine }).max(by: { $0.confidence < $1.confidence }) {
+        if let loose = outfit.garments.filter({ looseGarmentLabels.contains($0.label) && $0.confidence >= looseGarmentLine }).max(by: { $0.confidence < $1.confidence }) {
             caps.loose = String(format: "%@ %.2f", loose.label, loose.confidence)
         }
-        for rule in garmentCaps where garmentCapsEnabled {
+        for rule in garmentCaps {
             guard let hit = outfit.garments.filter({ rule.labels.contains($0.label) && $0.confidence >= rule.line }).max(by: { $0.confidence < $1.confidence })
             else { continue }
             caps.torso = min(caps.torso, rule.torso); caps.legs = min(caps.legs, rule.legs); caps.arms = min(caps.arms, rule.arms)
@@ -909,8 +916,7 @@ extension ViewController {
         return ["headSeen": body.headSeen, "lowerJoints": body.lowerJoints, "ankles": body.ankles, "span": r(body.span),
                 "footRoom": r(body.footRoom), "people": body.people, "headToToe": body.isHeadToToe, "kneeLength": body.isKneeLengthSide,
                 "shoulderSpread": (body.shoulderSpread.map(r) as Any?) ?? NSNull(),
-                "needs": ["ankles": minAnkles, "span": body.ankles >= 2 ? minBodySpanBothAnkles : minBodySpan,
-                          "footRoom": r(minFootRoom * body.span)]]
+                "needs": ["ankles": minAnkles, "knees": gateKnees]]
     }
 
     // MARK: - Body check
@@ -922,7 +928,7 @@ extension ViewController {
 
     /// What pose detection finds of the body. With `face`, only the body whose head
     /// sits on that face is read, never someone else's legs.
-    /// The scan's second look at a photo with no face on the render — see `scanFaceRetryEnabled`.
+    /// The scan's second look at a photo with no face on the render.
     /// A cheap person read first; then the body pose; then `headCropFace` on the largest copy on the
     /// phone (the render when none is bigger; never iCloud). Sets `lastScanFaceRetry`. Nil when no face
     /// is found. `sourceWidth` is the width of the copy the head was cut from, for the size floor.
@@ -947,7 +953,7 @@ extension ViewController {
         return (found, CGFloat(upright.width))
     }
 
-    /// Where a scored photo is shown and sent from — see `uploadCropEnabled`: the shopper's person box from
+    /// Where a scored photo is shown and sent from: the shopper's person box from
     /// the scan's own body read, with the crop margins, when someone else is in the frame or the shopper is
     /// under `uploadCropWhenNarrowerThan` of the width. Nil for a selfie, a shopper already wide and alone,
     /// or no box: shown and sent whole. A fraction of the upright photo, origin top-left.
@@ -1067,8 +1073,7 @@ extension ViewController {
     // MARK: - Reference selfie
 
     /// Averages the usable selfie frames' embeddings into one reference, which cancels
-    /// one frame's quirks (expression, a small turn, a shadow). Off, the sharpest frame alone is used.
-    static let blendReferenceFrames = true
+    /// one frame's quirks (expression, a small turn, a shadow).
     /// Frames under this face capture quality stay out of the blend.
     static let blendQualityFloor: Float = 0.3
 

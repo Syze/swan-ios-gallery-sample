@@ -19,7 +19,7 @@ struct MuseScore {
     let labels: [String: Float]
     /// A hand over the face, from Vision's hand detector.
     let handOnFace: Bool
-    /// A hand near the face (`ViewController.handNearFaceDrops`); filters selfies only.
+    /// A hand near the face; filters selfies only.
     let handNearFace: Bool
     /// A cap or hat: ranked lower, never filtered — see `capMultiplier`.
     let capped: Bool
@@ -62,7 +62,7 @@ struct MuseScore {
     let outfit: Outfit
     let dressy: Bool
     let busy: Bool
-    /// Signs the whole photo is a document; the gate is `ViewController.documentGateEnabled`.
+    /// Signs the whole photo is a document.
     struct DocumentRead {
         /// Vision's document segmentation: confidence that a flat document is in the photo,
         /// the share of the frame it covers, and whether the matched face is inside it.
@@ -108,7 +108,7 @@ struct MuseScore {
     static let hatConfidence: Float = 0.5
     static let hatLabels: Set<String> = ["hat", "baseball_hat", "sunhat", "cowboy_hat", "beanie", "helmet", "hardhat"]
     /// Head coverings and objects over the face, by classifier label: logged and counted,
-    /// not filtered. Only a scarf is filtered (`ViewController.scarfGateEnabled`).
+    /// not filtered. Only a scarf is filtered.
     static let coverLabels: Set<String> = ["scarf", "mask", "gas_mask", "hoodie", "earmuffs", "headphones", "tiara"]
     static let coverConfidence: Float = 0.3
 
@@ -189,8 +189,7 @@ struct MuseScore {
     /// One eye's blink value that counts as a wink.
     static let winkBlink: Float = 0.5
     /// A smaller wink is filtered too: one eye at least `unevenBlink` closed and at least
-    /// `unevenBlinkGap` more than the other. Off, only `winkBlink` counts.
-    static let unevenBlinkDrops = true
+    /// `unevenBlinkGap` more than the other.
     static let unevenBlink: Float = 0.35
     static let unevenBlinkGap: Float = 0.2
     /// A stare: brows up this far with little squint, or a smaller lift with almost none.
@@ -241,7 +240,7 @@ struct MuseScore {
         // Filters for every photo.
 
         // A document, not a photo of the person. First, so it is the named filter.
-        if ViewController.documentGateEnabled, let document {
+        if let document {
             if document.labelSum >= ViewController.documentLabelSumLimit { filter = "document" }
             else if document.handwriting >= ViewController.handwritingLimit { filter = "handwriting" }
             else if document.faceOnPage { filter = "document" }
@@ -316,7 +315,7 @@ struct MuseScore {
             brow = clamp01(1 - e.browUp / 0.5) * clamp01(e.squint / 0.15)
             if e.blinkBoth > Self.closedBlink { filter = filter ?? "eyes closed" }
             else if e.blinkMax >= Self.winkBlink { filter = filter ?? "one eye closed" }
-            else if Self.unevenBlinkDrops && e.blinkMax >= Self.unevenBlink && e.blinkMax - e.blinkBoth >= Self.unevenBlinkGap {
+            else if e.blinkMax >= Self.unevenBlink && e.blinkMax - e.blinkBoth >= Self.unevenBlinkGap {
                 filter = filter ?? "one eye closed"
             }
             // A smile ranks lower, more so with the lips parted. An open mouth without a smile ranks lower.
@@ -367,10 +366,10 @@ struct MuseScore {
         var focalAssumed = false
         var headVsFloor: Float?
         var cover: FaceCover?
-        // Pitch and roll from the expression reader when switched on, else Vision's.
-        let signedPitch: Float? = ViewController.mediaPipePitchEnabled ? expression?.headPitch : nil
+        // Pitch and roll from the expression reader, else Vision's.
+        let signedPitch: Float? = expression?.headPitch
         let selfiePitch = signedPitch.map { abs($0) } ?? pitch
-        let mediaPipeRoll: Float? = ViewController.mediaPipeRollEnabled ? expression?.headRoll.map { abs($0) } : nil
+        let mediaPipeRoll: Float? = expression?.headRoll.map { abs($0) }
         let selfieRoll = mediaPipeRoll ?? roll
         if let gates {
             if selfiePitch > ViewController.gatePitchDegrees { filter = filter ?? "head pitched" }
@@ -379,27 +378,25 @@ struct MuseScore {
             if let gate = ViewController.cameraAboveGate, let ratio = expression?.faceRatio, ratio >= gate.faceRatio, pitch >= gate.visionPitch {
                 filter = filter ?? "camera above"
             }
-            // The head against the floor (`headLevelGateEnabled`): phone tilt, plus the angle up
+            // The head against the floor: phone tilt, plus the angle up
             // to the face from the lens's axis, less MediaPipe's pitch (+ with the camera below).
             if let tilt = gates.camera?.tiltUp, let focal35 = gates.camera?.focal35mm, let p = expression?.headPitch {
                 let focalPx = focal35 / 36 * Float(max(image.width, image.height))
                 let faceAbove = Float(face.boundingBox.midY - 0.5) * Float(image.height)
                 let down = tilt + atan(faceAbove / focalPx) * 180 / .pi - p
                 headVsFloor = down
-                if ViewController.headLevelGateEnabled {
-                    if down >= ViewController.headDownDegrees { filter = filter ?? "head down" }
-                    else if down <= -ViewController.headUpDegrees { filter = filter ?? "head up" }
-                }
+                if down >= ViewController.headDownDegrees { filter = filter ?? "head down" }
+                else if down <= -ViewController.headUpDegrees { filter = filter ?? "head up" }
             }
             if yaw > ViewController.gateYawDegrees { filter = filter ?? "head turned" }
-            if ViewController.rollGateEnabled, selfieRoll >= ViewController.gateRollDegrees { filter = filter ?? "head tilted" }
+            if selfieRoll >= ViewController.gateRollDegrees { filter = filter ?? "head tilted" }
             // The jaw gates every face; the teeth only one that is not smiling —
             // see `smileKeepsTeeth`.
             if let e = expression {
                 if e.jawOpen >= Self.mouthOpenFilter { filter = filter ?? "mouth open" }
                 if e.smile < Self.smileKeepsTeeth, e.teeth >= Self.teethShowing { filter = filter ?? "teeth showing" }
                 // Eyes off the camera.
-                if ViewController.lookingAwayGateEnabled, let o = ViewController.gazeOffset(e) {
+                if let o = ViewController.gazeOffset(e) {
                     if hypot(o.side, o.vert) >= ViewController.lookingAwayDegrees { filter = filter ?? "looking away" }
                     else if o.vert <= -ViewController.lookingUpDegrees { filter = filter ?? "looking up" }
                     else if o.vert >= ViewController.lookingDownDegrees { filter = filter ?? "looking down" }
@@ -428,10 +425,10 @@ struct MuseScore {
                     cameraCm = focalPx * ViewController.eyeSpacingMm / eyes / 10
                 }
             }
-            if ViewController.tooCloseGateEnabled, let cm = cameraCm, cm < ViewController.tooCloseCm { filter = filter ?? "too close" }
+            if let cm = cameraCm, cm < ViewController.tooCloseCm { filter = filter ?? "too close" }
             if ViewController.noCameraDataGateEnabled, gates.camera?.present == false { filter = filter ?? "no camera data" }
             if let line = ViewController.tooDarkISO, let iso = gates.camera?.iso, iso >= line { filter = filter ?? "too dark" }
-            if ViewController.scarfGateEnabled, (labels["scarf"] ?? 0) >= ViewController.scarfConfidence {
+            if (labels["scarf"] ?? 0) >= ViewController.scarfConfidence {
                 filter = filter ?? "scarf or high collar"
             }
             // What covers the face. The segmenter runs last and only for a
@@ -572,7 +569,7 @@ struct MuseScore {
         var groupSignals: [String: [(why: String, value: Float)]] = [:]
         var hows: [String: String] = [:]
         var wideEyesV2 = false
-        if ViewController.selfieScoreV2, let gates {
+        if let gates {
             typealias V = ViewController
             func ramped(_ why: String, _ reading: Float, _ curve: (good: Float, bad: Float)) -> (String, Float) {
                 let value = ramp(reading, curve)
@@ -664,8 +661,8 @@ struct MuseScore {
             // Already named when it was the detail group's lowest signal.
             let eyesWhy = String(format: "eyes %.0f px apart", gates.eyeSpacingOriginal ?? 0)
             if eyesTooSmall, !reasons.contains(eyesWhy) { reasons.append(eyesWhy) }
-            // Not an arm's-length selfie — see `tooFarDemotes`.
-            let tooFar = V.tooFarDemotes && (cameraCm ?? 0) > V.tooFarCm
+            // Not an arm's-length selfie.
+            let tooFar = (cameraCm ?? 0) > V.tooFarCm
             if tooFar { reasons.append(String(format: "camera %.0f cm away", cameraCm ?? 0)) }
             if filter == nil { tier = t >= V.tierALine && !eyesTooSmall && !tooFar ? "A" : "B" }
             wideEyesV2 = wideEyes
@@ -675,13 +672,10 @@ struct MuseScore {
             if let f = filter, f != "document", f != "handwriting" { filter = nil }
             filter = filter ?? body.filter
             self.parts = body.parts
-            // A dressy or busy outfit lowers the value and the tier follows: a busy print
-            // hides the body shape like a loose fit.
+            // A busy outfit lowers the value and the tier follows: a busy print hides the
+            // body shape like a loose fit. A dressy one is handled by the garment caps.
             var outfitMultiplier: Float = 1
-            if ViewController.fullLengthOutfitMultiplier {
-                if dressy, !ViewController.garmentCapsEnabled { outfitMultiplier *= Self.outfitMultiplier }
-                if busy { outfitMultiplier *= Self.outfitMultiplier }
-            }
+            if busy { outfitMultiplier *= Self.outfitMultiplier }
             let finalValue = body.value * outfitMultiplier
             self.value = filter == nil ? finalValue : 0
             if filter == nil, body.tier != nil {
@@ -689,10 +683,7 @@ struct MuseScore {
                     : (finalValue >= ViewController.fullLengthUsableFloor ? "B" : nil)
             }
             reasons = body.reasons
-            if outfitMultiplier < 1 {
-                let outfitWhy = [dressy && !ViewController.garmentCapsEnabled ? "dressy" : nil, busy ? "busy top" : nil].compactMap { $0 }.joined(separator: " and ")
-                reasons.append(String(format: "%@ ×%.2f", outfitWhy, outfitMultiplier))
-            }
+            if outfitMultiplier < 1 { reasons.append(String(format: "busy top ×%.2f", outfitMultiplier)) }
         } else {
             // Pre-v2 score.
             // Used when neither v2 score applies, e.g. a front or side with no body reading.
@@ -729,15 +720,15 @@ struct MuseScore {
         copy.value = zip(V.scoreWeightsV2, copy.parts).reduce(Float(1)) { $0 * pow($1.1.value, $1.0.weight) }
         // A Tier B over the line was held there by the eye spacing, which stands.
         let spacingHeld = tier == "B" && value >= V.tierALine
-        // So is one taken from too far away, whatever the new score — see `tooFarDemotes`.
-        let farHeld = V.tooFarDemotes && (readings["cameraCm"] ?? 0) > Double(V.tooFarCm)
+        // So is one taken from too far away, whatever the new score.
+        let farHeld = (readings["cameraCm"] ?? 0) > Double(V.tooFarCm)
         copy.tier = copy.value >= V.tierALine && !spacingHeld && !farHeld ? "A" : "B"
         copy.readings["gazeRestYaw"] = twoPlaces(rest.yaw)
         copy.readings["gazeRestPitch"] = twoPlaces(rest.pitch)
         return copy
     }
 
-    /// The same selfie with its frown judged against the shopper's own line (see `frownRelativeEnabled`):
+    /// The same selfie with its frown judged against the shopper's own line:
     /// a frown under it no longer caps expression. Nil when it was not capped by a frown.
     func refrowned(line: Float) -> MuseScore? {
         typealias V = ViewController
@@ -753,7 +744,7 @@ struct MuseScore {
         copy.value = zip(V.scoreWeightsV2, copy.parts).reduce(Float(1)) { $0 * pow($1.1.value, $1.0.weight) }
         // A Tier B over the line was held there by the eye spacing or the distance, which stand.
         let spacingHeld = tier == "B" && value >= V.tierALine
-        let farHeld = V.tooFarDemotes && (readings["cameraCm"] ?? 0) > Double(V.tooFarCm)
+        let farHeld = (readings["cameraCm"] ?? 0) > Double(V.tooFarCm)
         copy.tier = copy.value >= V.tierALine && !spacingHeld && !farHeld ? "A" : "B"
         copy.readings["frownLine"] = twoPlaces(line)
         return copy

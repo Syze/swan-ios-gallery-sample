@@ -19,18 +19,7 @@ extension ViewController {
     /// Match cutoff for every photo type. Lower distance = more similar.
     static let matchThreshold: Float = faceModel.matchThreshold
 
-    /// Gap rule: once every photo is scored, lower the cutoff into the gap between
-    /// the shopper's photos and a lookalike's. Borderline matches are shown at the end.
-    static let gapCutEnabled = true
-
-    /// On, a match whose face the Muse cannot use (see `MuseScore.filter`) is kept
-    /// out of the grid; off, it is shown and ranks last.
-    static let unusableFaceDrops = true
-    /// On, a photo taken with the flow's own camera goes through the same gates as a scanned one
-    /// (selfie gates, body score, loose garment), so the camera cannot sidestep the scan's rules.
-    static let captureGatesEnabled = true
-    /// A camera shot must be the shopper in the selfie, at the scan's cut; the page shows `captureNotShopperWhy`.
-    static let captureIdentityCheck = true
+    /// The notice for a camera shot whose face is not the shopper in the selfie, at the scan's cut.
     static let captureNotShopperWhy = "not the person in the selfie"
     /// The notice for a camera side the face read cannot place but reads under `captureSideStrangerDistance`: most
     /// often the shopper at a full 90°, where half the face is hidden and the rest is 80 px wide; a 70–80° turn, one
@@ -39,41 +28,29 @@ extension ViewController {
     /// other people's mostly over it. The page shows the text as "That one won't work — {why}. Try again."
     static let captureSideFaceWhy = "we couldn’t match this face to your selfie, turn your eyes a little toward the camera"
     static let captureSideStrangerDistance: Float = 0.95
-    /// On, a camera shot typed as a side by its shoulders passes the identity check under `sessionRescueMaxDistance`
-    /// instead of the scan's cut: a profile reads 0.60–0.78 against the selfie even for the shopper, and the selfie
-    /// was taken in this same flow, by the same hands, minutes before. Fronts and selfies keep the cut. Off: the cut
-    /// for every shot.
-    static let captureSideRescueEnabled = true
-    /// On, a camera shot Vision finds no face in is tried once more on a crop of the head, placed by the body pose
+    /// A camera shot Vision finds no face in is tried once more on a crop of the head, placed by the body pose
     /// (a nose and an eye seen; a back view has none): a profile's face is about 100 px on the shot and Vision misses
     /// it there, but finds it on the head alone, enlarged to `captureFaceRetryPixels`. The crop is
     /// `captureFaceRetryHeads` heads wide. The face found there goes through the identity check and the gates like
-    /// any other; no face on the crop still refuses the shot. Off: a shot with no face is refused.
-    static let captureFaceRetryEnabled = true
+    /// any other; no face on the crop still refuses the shot.
     static let captureFaceRetryHeads: CGFloat = 2.5
     static let captureFaceRetryPixels: CGFloat = 1000
-    /// On, a library photo Vision finds no face in gets the same second look at the head as a camera shot (the
+    /// A library photo Vision finds no face in gets the same second look at the head as a camera shot (the
     /// crop and size above): a cheap person read first, and only when someone stands at least
     /// `scanFaceRetryPersonHeight` of the frame tall does the body pose run (0.2: a person side-on reads 0.2–0.5 tall on the labelled sets; 0.5 lost a third of them); with a nose and an eye seen, the head
     /// is cut from the largest copy on the phone, enlarged and searched again. A face found there reads from that
     /// crop and goes through the match, the rescue band and the gates like any other; a photo passes on its face,
     /// never on the body alone. No face on the crop is still "no face". The store remembers the second look
-    /// (`noFaceChecked`), so a "no face" from an earlier scan is looked at once more, then kept. Off: a photo with
-    /// no face on the render is skipped as before.
-    static let scanFaceRetryEnabled = true
+    /// (`noFaceChecked`), so a "no face" from an earlier scan is looked at once more, then kept.
     static let scanFaceRetryPersonHeight: CGFloat = 0.2
-    /// On, a camera shot the page will not take (refused here, or untyped, not head to toe, or with someone else in
-    /// it) leaves the capture and analysis stores at once, so only accepted shots hold the store's slots and the
-    /// page's count. Off: a refused shot stays in the store until the flow resets.
-    static let captureKeepsAcceptedOnly = true
-    /// On, a library photo scored from its group crop (`groupCropEnabled`: other people in the frame, the
+    /// A library photo scored from its group crop (other people in the frame, the
     /// shopper cut out and scored alone) is sent cropped to that crop, and shown as it when `uploadCropShown`
     /// is on. The crop box is decided once, at match time, and kept as four fractions of the frame, so the
     /// grid tile, the full view and the upload all show the same crop: tiles are cut from the photo library's
     /// own render, the upload from the full-size file (long side capped at `uploadCropMaxPixels`) as a JPEG at
     /// `uploadCropJPEGQuality` carrying the file's camera metadata, upright; depth data does not survive. Sent
     /// with `original: false` and `cropped: true`. A photo of the shopper alone, a selfie, a camera shot, a
-    /// Live Photo's video and any failure go whole, as before. Off: every library photo is shown and sent whole.
+    /// Live Photo's video and any failure go whole, as before.
     /// `uploadCropGroupOnly` off widens the crop to a shopper alone under `uploadCropWhenNarrowerThan` of the
     /// frame wide: the box under the matched body's head from the scan's own people read, widened by
     /// `uploadCropSideMargin` of its width each side, `uploadCropHeadRoom` above and `uploadCropFootRoom`
@@ -99,7 +76,6 @@ extension ViewController {
     /// shape stays near the tight box's. Either way the box that is shown and sent is checked to hold the
     /// shopper's face and every read joint; one that does not is refused and the tight box, or the whole
     /// photo, goes instead (trace `uploadCropRefused`).
-    static let uploadCropEnabled = true
     static let uploadCropGroupOnly = true
     static let uploadCropShown = true
     static let uploadCropTight = true
@@ -115,28 +91,18 @@ extension ViewController {
     static let uploadCropFootRoom: CGFloat = 0.06
     static let uploadCropJPEGQuality: CGFloat = 0.92
 
-    /// Match the face before running body pose (the most expensive request), so a
+    /// The face is matched before body pose runs (the most expensive request), so a
     /// face at or past `gapCutCeiling` skips pose. A small face, which the final
     /// score re-crops, is only decided early at or past `earlyNoMatchSmallFace`.
-    static let matchBeforePose = true
     static let earlyNoMatchSmallFace: Float = 0.75
-
-    /// Decode the next photo while Vision works on this one. Costs one extra render
-    /// in memory, about 16 MB.
-    static let decodeAhead = true
 
     // MARK: - Hands
 
-    /// The hand detector runs on a crop of the padded face box times this, instead
-    /// of the whole render. Only points inside the face box count, so nothing is lost.
-    static let handsCropScale: CGFloat = 1.8
-
     /// Selfies only: a hand in the padded face box times `handNearFaceScale` (a V sign,
-    /// a wave, a hand on the chin) rules the selfie out. Off: only a hand over the face.
-    static let handNearFaceDrops = true
+    /// a wave, a hand on the chin) rules the selfie out, as a hand over the face does.
     static let handNearFaceScale: CGFloat = 2.5
-    /// The hand detector's crop while `handNearFaceDrops` is on: wide enough to
-    /// see a whole hand at the edge of that area.
+    /// The hand detector runs on a crop of the padded face box times this, instead of
+    /// the whole render: wide enough to see a whole hand at the edge of that area.
     static let handsNearCropScale: CGFloat = 3.5
 
     // MARK: - Photo shape and duplicates
@@ -144,14 +110,13 @@ extension ViewController {
     /// Skip a photo from its library record alone, before loading it: longer side
     /// under `minLocalCopyPixels`, or a panorama (flagged, or wider than this ratio).
     static let panoramaAspect = 3.0
-    /// On, a landscape photo (wider than tall) is skipped too: portrait photos only (client's call, 3 Nov 2026).
-    static let portraitOnly = true
     static func shapeReject(_ asset: PHAsset) -> String? {
         let w = asset.pixelWidth, h = asset.pixelHeight
         guard w > 0, h > 0 else { return nil }
         if max(w, h) < minLocalCopyPixels { return "only \(max(w, h))px" }
         if asset.mediaSubtypes.contains(.photoPanorama) || Double(max(w, h)) / Double(min(w, h)) > panoramaAspect { return "panorama \(w)x\(h)" }
-        if portraitOnly && w > h { return "landscape \(w)x\(h)" }
+        // Portrait photos only (client's call, 3 Nov 2026).
+        if w > h { return "landscape \(w)x\(h)" }
         return nil
     }
 
@@ -181,7 +146,6 @@ extension ViewController {
 
     /// When the gap rule finds no gap but matches reach `weakReferenceReach`, the
     /// reference is likely a poor selfie and the cut tightens to `weakReferenceCut`.
-    static let weakReferenceCutEnabled = true
     static let weakReferenceCut: Float = 0.50
     /// The fallback applies only when a match sits at or above this, so a clean
     /// library is untouched.
@@ -191,20 +155,19 @@ extension ViewController {
     /// reference by the own-photo keep.
     static let ownPhotoCore: Float = 0.40
 
-    /// On, a match the gap rule or weak-reference cut would withdraw stays when its
+    /// A match the gap rule or weak-reference cut would withdraw stays when its
     /// face is under `ownPhotoKeepLimit` from the nearest sure match (`ownPhotoCore`).
-    static let ownPhotoKeepEnabled = true
     static let ownPhotoKeepLimit: Float = 0.48
 
     /// The sharpest selfie frame must reach this Vision capture quality, else the page
     /// asks for a retake (`selfie-too-blurry`). Set low: quality varies by phone and light.
     static let selfieMinQuality: Float = 0.25
 
-    /// The lowered cutoff for this run's distances, or nil to keep
-    /// `matchThreshold`: the midpoint of the largest gap under the ceiling,
-    /// clamped to the floor.
+    /// Gap rule: once every photo is scored, the cutoff is lowered into the gap between
+    /// the shopper's photos and a lookalike's; borderline matches are shown at the end.
+    /// The lowered cutoff for this run's distances, or nil to keep `matchThreshold`:
+    /// the midpoint of the largest gap under the ceiling, clamped to the floor.
     static func gapCut(distances: [Float]) -> Float? {
-        guard gapCutEnabled else { return nil }
         let sorted = distances.filter { $0 < gapCutCeiling }.sorted()
         guard sorted.count >= 2 else { return nil }
         var best: (gap: Float, lo: Float, hi: Float) = (0, 0, 0)
@@ -218,10 +181,6 @@ extension ViewController {
 
     // MARK: - Faces in the photo
 
-    /// Only consider photos with exactly one face. The best distance over N faces
-    /// is a best-of-N draw, so this is a precision fix as much as a speed one.
-    static let requireSingleFace = true
-
     /// Mirror shots: up to this many faces are checked and the photo is one person only if every
     /// face matches the shopper. 1 (client's call, 3 Nov 2026): the shopper with a reflection is a group.
     static let sameShopperFacesMax = 1
@@ -230,21 +189,19 @@ extension ViewController {
     /// someone else rather than a passer-by, poster or reflection.
     static let bystanderRatio: CGFloat = 0.25
 
-    /// On, an animal beside the shopper (a dog on the lap, a cat at the shoulder) is read like a second
+    /// An animal beside the shopper (a dog on the lap, a cat at the shoulder) is read like a second
     /// person and the photo is left out. Animals come from the object detector (`BodyObjects.animals`).
-    static let animalBesideDrops = true
     /// An animal box must reach this share of the shopper's box height to count; smaller is in the distance.
     static let animalBesideRatio: CGFloat = 0.25
     static let animalConfidence: Float = 0.5
 
     // MARK: - Other people in the photo: crop to the shopper
 
-    /// On, a photo the face gate would leave out for other people in it (a group, or someone the person detector
+    /// A photo the face gate would leave out for other people in it (a group, or someone the person detector
     /// counted) gets one more try when exactly one face is the shopper's: Vision's per-person masks give the
     /// shopper's outline, the crop is framed on the shopper's joints and face (`GroupCrop.swift`), the others are
     /// painted flat grey, and the crop goes through the usual gates and scores as a photo of one person. The full
-    /// photo is what the page shows and uploads; only the numbers come from the crop. Off: left out as before.
-    static let groupCropEnabled = true
+    /// photo is what the page shows and uploads; only the numbers come from the crop.
     /// More faces than this stay a group untried: Vision separates at most four people, and in a larger crowd
     /// one mask always holds two.
     static let groupCropMaxFaces = 4
@@ -253,13 +210,11 @@ extension ViewController {
     /// A torso band (shoulders to hips) or leg band (hips to feet) with more than this share of someone else's
     /// pixels is covered: the photo is left out, since the body score would read the other person.
     static let groupCropCoveredLine: Double = 0.15
-    /// On, the crop skips the other-people count: a painted-out silhouette can still be counted as a person.
-    static let groupCropSkipsPeopleGate = true
     /// Several faces under the cut (a relative who reads near the selfie): the closest is still taken as the
     /// shopper when the next face is at least this much further away. Closer than that, nobody is cropped.
     static let groupCropClosestGap: Float = 0.15
     /// A crop with legs but no ankle is cut once more from the larger copy, at this many times the scan
-    /// render's long side, as the whole-photo retry does — see `requireFullBody`. 1 turns the retry off: in
+    /// render's long side, as the whole-photo retry does. 1 turns the retry off: in
     /// group photos the missing ankle is out of frame or behind someone, and the larger copy found none.
     static let groupCropRetryTimes: CGFloat = 1
 
@@ -272,24 +227,18 @@ extension ViewController {
     /// skipped. Permissive, since a full-body photo has a small face.
     static let minFacePixels: CGFloat = 120
 
-    /// Require the lower body to be visible: only body pose separates a headshot
-    /// from a full-length photo.
-    static let requireFullBody = true
-
-    /// Face width, as a fraction of the frame's shorter side, for a photo with no
-    /// lower body to count as a selfie. Used only while the eye floor is off.
+    /// Face width, as a fraction of the frame's shorter side, for the reference
+    /// selfie's shape check.
     static let selfieFaceRatio: CGFloat = 0.30
 
     /// Pupil-to-pupil distance (pixels, in the original photo) under which a face is
-    /// too small to be a selfie. The floor applies while `selfieEyeFloorEnabled` is on.
+    /// too small to be a selfie.
     static let selfieEyeSpacingPixels: CGFloat = 60
-    static let selfieEyeFloorEnabled = true
 
     // MARK: - Selfie gates
 
-    /// On, a selfie is ruled out (score 0, hidden) for head pitch, yaw or roll past
-    /// the gates, open mouth, bad exposure, face at the frame edge, or camera too close.
-    static let selfieGatesV2 = true
+    // A selfie is ruled out (score 0, hidden) for head pitch, yaw or roll past
+    // the gates, open mouth, bad exposure, face at the frame edge, or camera too close.
     /// A selfie with the head pitched this far (degrees) or more is ruled out.
     static let gatePitchDegrees: Float = 12
     /// "Camera below": MediaPipe pitch (degrees, positive = camera looking up at the
@@ -299,14 +248,12 @@ extension ViewController {
     /// pitch (degrees) both reach these values. Nil: off.
     static let cameraAboveGate: (faceRatio: Float, visionPitch: Float)? = (1.10, 12)
     /// "Head down" / "head up": the head against the floor (`headVsFloor`, + down) at or past
-    /// these degrees rules a selfie out; a photo without the phone's tilt is not judged. Off: logged only.
-    static let headLevelGateEnabled = true
+    /// these degrees rules a selfie out; a photo without the phone's tilt is not judged.
     static let headDownDegrees: Float = 15
     static let headUpDegrees: Float = 15
     /// "Blurred against usual": at scan end, a selfie whose face detail is under
     /// `relativeBlurShare` of the median over at least `relativeBlurMin` selfies is withdrawn.
     /// Only selfies within `relativeBlurMaxCm` take part, since a far face holds less detail.
-    static let relativeBlurGateEnabled = true
     static let relativeBlurShare: Float = 0.45
     static let relativeBlurMin = 5
     static let relativeBlurMaxCm: Float = 60
@@ -314,11 +261,9 @@ extension ViewController {
     static let gateYawDegrees: Float = 20
     /// "Too close": camera-to-face under `tooCloseCm`, from the iris size or eye spacing
     /// and the focal length. A photo with no camera data is assumed `assumedFocal35mm`.
-    static let tooCloseGateEnabled = true
     static let tooCloseCm: Float = 25
     /// Camera-to-face over `tooFarCm` is not an arm's-length selfie (a mirror shot, a photo from
     /// across a room): Tier B, shown but never pre-selected over a Tier A.
-    static let tooFarDemotes = true
     static let tooFarCm: Float = 90
     static let irisMm: Float = 11.7
     static let eyeSpacingMm: Float = 63
@@ -329,22 +274,19 @@ extension ViewController {
     static let noCameraDataGateEnabled = false
     /// Either eye under `relativeOpenness` of the shopper's median openness (over at
     /// least `relativeBaselineMin` clean selfies) withdraws the selfie at scan end.
-    static let relativeEyeGateEnabled = true
     static let relativeOpenness: Float = 0.4
     static let relativeBaselineMin = 3
 
     // MARK: - Selfie score
 
-    /// On, a selfie that passed the gates scores T (0 to 1): a weighted geometric mean
+    /// A selfie that passed the gates scores T (0 to 1): a weighted geometric mean
     /// of six signal groups (`scoreWeightsV2`). T at `tierALine` or above is Tier A.
-    static let selfieScoreV2 = true
     static let tierALine: Float = 0.70
 
     // MARK: - Results order
 
-    /// On, each match carries `order` for the grid and pre-selection, and `takenAt`
-    /// (capture time, ms). `score` stays T. Off: the page ranks by `score`.
-    static let orderV2Enabled = true
+    // Each match carries `order` for the grid and pre-selection, and `takenAt`
+    // (capture time, ms). `score` stays T.
     /// Recency, in months: 1 up to the first, 0 from the second.
     static let selfieRecency: (good: Double, bad: Double) = (12, 36)
     static let fullLengthRecency: (good: Double, bad: Double) = (6, 24)
@@ -352,7 +294,7 @@ extension ViewController {
     /// `order` and `takenAt` for one match. Tier A sends 1 + R so it always ranks
     /// above Tier B, which sends T.
     static func orderFields(asset: PHAsset, type: PhotoType, score: MuseScore?) -> [String: Any] {
-        guard orderV2Enabled, let score else { return [:] }
+        guard let score else { return [:] }
         var fields: [String: Any] = [:]
         var recency: Double = 0
         if let taken = asset.creationDate {
@@ -394,16 +336,13 @@ extension ViewController {
     static let poseRoll: (good: Float, bad: Float) = (5, 20)
     /// Camera to face, in centimetres: full marks from 40, zero at the too-close gate.
     static let poseDistance: (good: Float, bad: Float) = (40, 25)
-    /// On, the selfie pitch gate and pose group read MediaPipe's signed pitch instead
-    /// of Vision's, which over-reads level faces and has no sign. Falls back to Vision.
-    static let mediaPipePitchEnabled = true
-    /// On, the pose group reads MediaPipe's roll on the `mediaPipeRoll` curve (degrees);
-    /// falls back to Vision's roll on `poseRoll`.
-    static let mediaPipeRollEnabled = true
+    // The selfie pitch gate and pose group read MediaPipe's signed pitch instead
+    // of Vision's, which over-reads level faces and has no sign. Falls back to Vision.
+    /// The pose group reads MediaPipe's roll on this curve (degrees); falls back to
+    /// Vision's roll on `poseRoll`.
     static let mediaPipeRoll: (good: Float, bad: Float) = (2, 30)
     /// A selfie with the head tilted this far (degrees) or more is ruled out. Reads
     /// the same roll as the pose group.
-    static let rollGateEnabled = true
     static let gateRollDegrees: Float = 30
     /// The lowest the pose signal goes for a camera below the face.
     static let cameraBelowCap: Float = 0.6
@@ -439,8 +378,7 @@ extension ViewController {
     }
 
     /// "Looking away": a selfie with the eyes this far (degrees) off `gazeRest` is ruled
-    /// out; up and down have their own, smaller limits. Off: gaze only lowers the score.
-    static let lookingAwayGateEnabled = true
+    /// out; up and down have their own, smaller limits.
     static let lookingAwayDegrees: Float = 12
     static let lookingUpDegrees: Float = 5
     static let lookingDownDegrees: Float = 9
@@ -448,9 +386,8 @@ extension ViewController {
     /// or more (dropped lids hide the iris). Nil: only `lookingDownDegrees`.
     static let lookingDownConfirmed: (degrees: Float, mediaPipe: Float)? = (5, 0.35)
 
-    /// On, at scan end the resting point becomes the median of the shown selfies' eyes
+    /// At scan end the resting point becomes the median of the shown selfies' eyes
     /// (at least `gazeRestLibraryMin`, within `gazeRestMaxShift`); changed selfies are resent.
-    static let gazeRestFromLibrary = true
     static let gazeRestLibraryMin = 5
 
     /// The working behind a signal read against a curve, for the score sheet.
@@ -465,9 +402,8 @@ extension ViewController {
     /// How far (degrees, per axis) the library resting point may move from `gazeRest`.
     static let gazeRestMaxShift: Float = 6
 
-    /// On, the reference selfie's head angles come from MediaPipe and its eyes are
-    /// checked; a failure sends `selfie-not-frontal`. Falls back to Vision's angles.
-    static let selfieCheckMediaPipe = true
+    // The reference selfie's head angles come from MediaPipe and its eyes are
+    // checked; a failure sends `selfie-not-frontal`. Falls back to Vision's angles.
     /// Eyes this far (degrees) off the screen or more send the reference selfie back.
     static let selfieMaxGazeDegrees: Float = 12
     /// Low light, from the photo's ISO: full marks up to `good`, zero at `bad`. The
@@ -487,7 +423,6 @@ extension ViewController {
     static let frownCap: Float = 0.6
     /// At the scan's end the frown is judged against the shopper's own brows: from their usual reading
     /// (median over close selfies) + `frownOverUsual`, never under `frownLimit`, always from `frownCeiling`.
-    static let frownRelativeEnabled = true
     static let frownOverUsual: Float = 0.15
     static let frownCeiling: Float = 0.60
     static let frownBaselineMin = 5
@@ -511,55 +446,37 @@ extension ViewController {
 
     // MARK: - Full-length score
 
-    /// On, a matched front, three-quarter or side is scored by `BodyScore` (how clearly
-    /// the body shows), not the face. Tier A at `fullLengthTierALine`, usable from the floor.
-    static let fullLengthScoreV2 = true
+    /// A matched front, three-quarter or side is scored by `BodyScore` (how clearly
+    /// the body shows), not the face. Tier A at this line, usable from the floor.
     /// 0.60 since 20 Nov 2026 (0.55 on 19 Nov, 0.70 before): on 857 labelled photos 413 reach Tier A;
     /// the page pre-selects the best Tier B front or side when a slot has no Tier A.
     static let fullLengthTierALine: Float = 0.60
     static let fullLengthUsableFloor: Float = 0.45
-    /// On, the outfit multipliers (`MuseScore.outfitMultiplier`) also apply to the body
-    /// score. The tier stays the body's own; only the value and order move.
-    static let fullLengthOutfitMultiplier = true
-    /// On, a garment the classifier names at or over its line caps the body regions
-    /// it covers (`BodyScore.Caps`), whatever the fit and outline say.
-    static let garmentCapsEnabled = true
-    /// On, MediaPipe's object detector (`BodyObjects`, about 80 ms) lowers body regions
-    /// covered by a bag, umbrella, bicycle or chair. Off: no detector, no model load.
-    static let objectReadEnabled = true
-    /// On, a photo in a loose outfit is dropped, not capped: a loose garment hides the body,
+    /// A photo in a loose outfit is dropped, not capped: a loose garment hides the body,
     /// so nothing in it can be measured. Loose by label, or by the outline reading wide for the joints.
-    static let looseGarmentGateEnabled = true
     /// Garments that hide the body whatever the fit says, at or over this confidence. A jacket at 0.3 is a
     /// real outer layer on Vision (784 labelled photos: 70 coats caught, 4 fitted tops lost).
     static let looseGarmentLabels: Set<String> = ["gown", "sari", "kimono", "wedding_dress", "cloak", "poncho", "bathrobe", "costume", "jacket"]
     static let looseGarmentLine: Float = 0.3
-    /// On, the legs check (`looseLegsFit`) is skipped on a profile (see `profileTorsoReadEnabled`): seen side-on the
-    /// legs stack, so the leg outline is wide for the joints even in fitted trousers. The torso check (read by depth
-    /// there) and the garment labels still apply. Off: the legs check runs on every photo.
-    static let looseGarmentSkipsProfiles = true
     /// Fit at or under which a region reads as loose clothing (torso 0.35 is a width 1.25× the
     /// joints imply). Not when an object covers the region, and legs only when standing with legs apart.
     static let looseTorsoFit: Double = 0.35
     /// Legs 0.50 since 19 Nov 2026 (was 0.35): a coat hem over the thighs reads 0.42–0.50. On 1021 labelled
     /// photos the step from 0.35 drops 13, 8 loose on the backend (4 coats) and 5 fitted.
     static let looseLegsFit: Double = 0.50
-    /// On, a full-length photo whose torso width could not be read gets no tier: it stays in the
-    /// grid but is never pre-selected, since the Muse cannot be measured from it.
-    static let torsoUnreadNoTier = true
     /// On, a side turned 45–70° (shoulders under `sideShoulderSpread` apart but not a true profile) whose torso
     /// could not be read, because the near arm covers it and the rows stop at the arm, takes a neutral torso of
     /// `sideTorsoNeutral` instead of no tier: only when it stands head to toe, its legs read, and nothing else
     /// gates it. Tier B at most, so it is pre-selected only when no Tier A side is left for the slot. On the
     /// labelled sets 34 of 214 sides read "torso unread"; the standing ones in that band gain a usable tier.
-    /// Off: no tier, as `torsoUnreadNoTier` says.
+    /// Off: no tier.
     static let sideTorsoNeutralEnabled = true
     static let sideTorsoNeutral: Float = 0.5
     /// On, a true profile (shoulders under `profileShoulderSpread` apart, as a share of the torso length) reads
     /// its torso from the body's depth instead of its width: the rows run through the whole silhouette, arm
     /// included, and the fit compares that depth with `profileTorsoDepth` times the torso length, on the
     /// usual torso curve. The arms, which lie over the torso in a profile, take the torso's fit. Off, a
-    /// profile's torso rows stop at the arm, read as nothing, and the photo gets no tier (`torsoUnreadNoTier`).
+    /// profile's torso rows stop at the arm, read as nothing, and the photo gets no tier.
     static let profileTorsoReadEnabled = true
     static let profileShoulderSpread: Double = 0.20
     /// A fitted body's depth at the chest, as a share of the torso length. On the labelled sets' standing
@@ -609,9 +526,6 @@ extension ViewController {
         guard let x = candidate?["torso"], x.count == 3 else { return false }
         return zip(x, y).reduce(0.0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }.squareRoot() <= sessionRescueOutfitDeltaE
     }
-    /// On, a photo of the shopper sitting gets no tier: it stays in the grid but is never pre-selected,
-    /// since the Muse needs a standing body. On 1021 labelled photos, 73 sitting photos reached Tier A at 0.55.
-    static let sittingNoTier = true
     /// On, a photo the flat joint rule reads as standing, about to get a tier, gets a second sitting read
     /// from Vision's 3D body pose: the knee angle and the thigh's swing from the torso line in depth. A
     /// seated person shot from above, or sitting high with the legs hanging, projects straight legs, so the
@@ -635,15 +549,13 @@ extension ViewController {
 
     // MARK: - Face cover and documents
 
-    /// On, `FaceCover` reads what covers a matched selfie's face; it is ruled out past
+    /// `FaceCover` reads what covers a matched selfie's face; it is ruled out past
     /// the limits below (share of each region covered), or for a cap or hat label.
-    static let coverReadEnabled = true
     static let coverHairlineLimit: Float = 0.3
     static let coverJawLimit: Float = 0.4
     static let coverFaceLimit: Float = 0.15
     /// "Scarf or high collar": a selfie whose head crop Vision calls a scarf at
-    /// `scarfConfidence` or more is ruled out. Off: logged only.
-    static let scarfGateEnabled = true
+    /// `scarfConfidence` or more is ruled out.
     static let scarfConfidence: Float = 0.3
     /// Documents (passport, ID card, printed page) must never reach the Muse or an
     /// upload. A match of any type is ruled out when the classifier's
@@ -652,8 +564,6 @@ extension ViewController {
     ///
     /// Also ruled out: labels at `documentPageLabelLimit` or more plus a Vision document
     /// page (at `documentConfidenceLog`) holding the face and under `documentPageAreaLimit` of the frame.
-    static let documentReadEnabled = true
-    static let documentGateEnabled = true
     static let documentLabels: Set<String> = ["document", "printed_page", "screenshot", "passport", "handwriting",
                                               "ticket", "receipt", "text", "id_card", "signature", "paper"]
     static let documentLabelSumLimit: Float = 0.5
@@ -700,22 +610,10 @@ extension ViewController {
     /// the far ankle.
     static let minAnkles = 1
 
-    /// Share of the image height, eyes to lowest ankle, the person must span with
-    /// one ankle found; with both, `minBodySpanBothAnkles`.
-    static let minBodySpan: CGFloat = 0.55
-    static let minBodySpanBothAnkles: CGFloat = 0.40
-
-    /// Room below the lowest ankle, as a fraction of the span, so the feet are in
-    /// frame.
-    static let minFootRoom: CGFloat = 0.10
-
-    /// On, head to toe needs only the head and `minAnkles` ankles: the span and foot-room
-    /// checks are skipped, since the Muse builds from a body shown to the ankle. Off: both apply.
-    static let headToAnkleOnly = true
     /// How sure Vision must be of an ankle for the head-to-toe check alone; the score and the
     /// lower-joint count keep `bodyJointConfidence`. An ankle at the frame's edge reads about 0.2.
     static let gateAnkleConfidence: Float = 0.15
-    /// Knees the head-to-toe check needs with `headToAnkleOnly`: on 1021 labelled photos, the 4
+    /// Knees the head-to-toe check needs: on 1021 labelled photos, the 4
     /// pre-selects a knee rules out are all ones the backend refuses.
     static let gateKnees = 1
     /// On, a side photo cut at the knee passes the head-to-toe gate as a knee-length side: head in frame, no
@@ -749,10 +647,7 @@ extension ViewController {
     /// `classifyPhotoType` so the two cannot disagree.
     static func photoType(faceRatio: CGFloat, eyeSpacing: CGFloat? = nil, yaw: Double?, body: BodyCheck) -> PhotoType {
         // A selfie is a face with no lower-body joint in frame and big enough eyes.
-        // With the eye floor off, a large face ratio also counts.
-        let bigEnough = selfieEyeFloorEnabled
-            ? (eyeSpacing ?? 0) >= selfieEyeSpacingPixels
-            : faceRatio >= selfieFaceRatio || (eyeSpacing ?? 0) >= selfieEyeSpacingPixels
+        let bigEnough = (eyeSpacing ?? 0) >= selfieEyeSpacingPixels
         if body.lowerJoints == 0 && bigEnough { return .selfie }
         // Not a selfie and not head to toe: neither.
         if !body.isHeadToToe { return .unknown }

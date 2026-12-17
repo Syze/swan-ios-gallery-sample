@@ -20,7 +20,7 @@ struct BodyObjects {
     static let labels: Set<String> = ["handbag", "backpack", "suitcase", "umbrella", "bicycle", "motorcycle", "chair", "bench", "couch"]
     /// Minimum detection score, 0–1.
     static let confidence: Float = 0.3
-    /// Animals the detector knows, for `ViewController.animalBesideDrops`.
+    /// Animals the detector knows; one beside the shopper is read as a second person.
     static let animals: Set<String> = ["dog", "cat", "horse", "sheep", "cow", "bird", "elephant", "bear", "zebra", "giraffe"]
 
     /// Built once, on first access. CPU delegate: the scan keeps running in the background,

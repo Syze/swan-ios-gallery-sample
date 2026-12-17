@@ -70,9 +70,8 @@ struct BodyScore {
     static let sittingTorso: Float = 0.9
     /// Legs crossed: the ankles swap sides by more than this (torso lengths).
     static let crossedAnkles: Double = 0.15
-    /// On, the body is read with the torso at `fixedTorsoPixels` whatever the render size, so the mask,
-    /// outline and sharpness readings come out the same for the same photo. Off: read at the render.
-    static let fixedScaleEnabled = true
+    /// The body is read with the torso at this many pixels whatever the render size, so the mask,
+    /// outline and sharpness readings come out the same for the same photo.
     static let fixedTorsoPixels: Double = 400
     /// The largest the enlarged photo may be, in megapixels. Only a person tiny in the frame or a pose read with its
     /// joints bunched reaches it; without it such a photo is blown up many times over (one read 49 MP on a phone).
@@ -104,7 +103,7 @@ struct BodyScore {
         var arms: Float = 1
         /// The labels that set the caps, for the reasons line, e.g. "suit 0.83".
         var why: [String] = []
-        /// A loose garment named at its line, e.g. "gown 0.41"; the photo is dropped. See `looseGarmentGateEnabled`.
+        /// A loose garment named at its line, e.g. "gown 0.41"; the photo is dropped.
         var loose: String?
     }
 
@@ -126,7 +125,7 @@ struct BodyScore {
         guard let upright = Self.upright(source, orientation) else { return nil }
         // Fixed scale: the torso brought to `fixedTorsoPixels` before anything is read — see the constant.
         var image = upright, originalScale = originalScale
-        if Self.fixedScaleEnabled, let neck = try? body.recognizedPoint(.neck), let root = try? body.recognizedPoint(.root),
+        if let neck = try? body.recognizedPoint(.neck), let root = try? body.recognizedPoint(.root),
            neck.confidence >= 0.1, root.confidence >= 0.1 {
             let torso = Double(hypot((neck.location.x - root.location.x) * CGFloat(upright.width), (neck.location.y - root.location.y) * CGFloat(upright.height)))
             let fit = (Self.fixedScaleMaxMegapixels * 1_000_000 / Double(upright.width * upright.height)).squareRoot()
@@ -532,25 +531,23 @@ struct BodyScore {
         // with nothing covering it. Legs only when standing upright with legs apart: sitting, crossing and
         // bending over all narrow or widen them. Torso only when upright with the arms clear of it: bending,
         // sitting, lying or an arm across the chest widens the outline as much as a loose top does.
-        if ViewController.looseGarmentGateEnabled {
-            let armAcross: Bool = {
-                guard let lS, let rS else { return false }
-                let left = min(lS.x, rS.x), right = max(lS.x, rS.x)
-                return [lW, rW, lE, rE].compactMap { $0 }.contains { p in
-                    p.x > left && p.x < right && p.y > min(lS.y, rS.y) && p.y < root.y
-                }
-            }()
-            let torsoUpright = !sitting && !lying && torsoTilt <= Self.leanLight && !armsCrossed && !armAcross
-            readings["torsoUpright"] = torsoUpright ? 1 : 0
-            let legsRead = !(ViewController.looseGarmentSkipsProfiles && profile)
-            let torsoLoose = torsoUpright && (readings["torsoFit"] ?? 1) <= ViewController.looseTorsoFit && (readings["objTorso"] ?? 0) < Self.objectBodyGate
-            let legsLoose = legsRead && (readings["legsFit"] ?? 1) <= ViewController.looseLegsFit && (readings["objLegs"] ?? 0) < Self.objectBodyGate
-                && !sitting && !lying && torsoTilt <= Self.leanHeavy && !legsCrossed
-            let why = caps?.loose.map { "loose garment: \($0)" }
-                ?? (torsoLoose ? String(format: "loose garment: torso fit %.2f", readings["torsoFit"] ?? 0)
-                : legsLoose ? String(format: "loose garment: legs fit %.2f", readings["legsFit"] ?? 0) : nil)
-            if let why { filter = filter ?? "loose garment"; readings["loose"] = 1; reasons.append(why) }
-        }
+        let armAcross: Bool = {
+            guard let lS, let rS else { return false }
+            let left = min(lS.x, rS.x), right = max(lS.x, rS.x)
+            return [lW, rW, lE, rE].compactMap { $0 }.contains { p in
+                p.x > left && p.x < right && p.y > min(lS.y, rS.y) && p.y < root.y
+            }
+        }()
+        let torsoUpright = !sitting && !lying && torsoTilt <= Self.leanLight && !armsCrossed && !armAcross
+        readings["torsoUpright"] = torsoUpright ? 1 : 0
+        let legsRead = !profile
+        let torsoLoose = torsoUpright && (readings["torsoFit"] ?? 1) <= ViewController.looseTorsoFit && (readings["objTorso"] ?? 0) < Self.objectBodyGate
+        let legsLoose = legsRead && (readings["legsFit"] ?? 1) <= ViewController.looseLegsFit && (readings["objLegs"] ?? 0) < Self.objectBodyGate
+            && !sitting && !lying && torsoTilt <= Self.leanHeavy && !legsCrossed
+        let why = caps?.loose.map { "loose garment: \($0)" }
+            ?? (torsoLoose ? String(format: "loose garment: torso fit %.2f", readings["torsoFit"] ?? 0)
+            : legsLoose ? String(format: "loose garment: legs fit %.2f", readings["legsFit"] ?? 0) : nil)
+        if let why { filter = filter ?? "loose garment"; readings["loose"] = 1; reasons.append(why) }
         if quality < 1 { reasons.append(String(format: "sharpness %.2f", quality)) }
 
         // The outfit's colour for the page's session rule: CIELAB means over the middle of the trunk
@@ -603,11 +600,10 @@ struct BodyScore {
         self.filter = filter
         self.parts = [("torso", torso), ("legs", legs), ("arms", arms), ("openness", openness), ("quality", quality)]
         // A torso that could not be measured gives nothing to build from, so the photo is never
-        // pre-selected; it stays in the grid for a hand pick. See `torsoUnreadNoTier`.
-        var noTier = filter != nil || (ViewController.torsoUnreadNoTier && readings["torsoFit"] == nil && !torsoNeutral)
-            || (ViewController.sittingNoTier && sitting)
+        // pre-selected; it stays in the grid for a hand pick. So does a sitting body.
+        var noTier = filter != nil || (readings["torsoFit"] == nil && !torsoNeutral) || sitting
         // A tier candidate the flat joints read as standing gets a second look in depth — see `sittingDepthEnabled`.
-        if ViewController.sittingDepthEnabled, ViewController.sittingNoTier, !noTier, !sitting, t >= ViewController.fullLengthUsableFloor,
+        if ViewController.sittingDepthEnabled, !noTier, !sitting, t >= ViewController.fullLengthUsableFloor,
            #available(iOS 17, macOS 14, *), let depth = Self.sittingDepth(in: image, root: root) {
             readings["kneeAngleDepth"] = depth.kneeAngle; readings["thighAngleDepth"] = depth.thighAngle
             readings["sittingDepth"] = depth.sitting ? 1 : 0

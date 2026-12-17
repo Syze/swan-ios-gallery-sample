@@ -137,6 +137,8 @@ final class ViewController: UIViewController {
     var cloudLargerDownloads = 0
     /// Bigger copies the iCloud pass did not fetch because its limit had passed — see `cloudHardStop`.
     var cloudLargerSkipped = 0
+    /// Of the larger copies fetched, those for a render that was the phone's reduced copy (`cloudLargerForPhoneCopy`).
+    var cloudLargerPhoneCopy = 0
     /// Set by the scan for the iCloud pass: past this moment no bigger copy is fetched.
     var cloudLargerDeadline: Date?
 
@@ -152,7 +154,7 @@ final class ViewController: UIViewController {
     }
 
     /// Whether the last `matchPerson` ruled out a match from the face alone,
-    /// before body pose (see `matchBeforePose`).
+    /// before body pose.
     var lastEarlyNoMatch = false
 
     /// What the last `matchPerson` measured on the way, for the scan report's per-photo
@@ -182,25 +184,39 @@ final class ViewController: UIViewController {
         return result == KERN_SUCCESS ? Int(info.resident_size / 1_048_576) : 0
     }
 
+    /// The memory iOS charges this process with (its "footprint", the number its limits use),
+    /// and how much more it may take before being killed. Both in MB, for the scan summary.
+    static func footprintMB() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size) / 4
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : 0
+    }
+    static func availableMB() -> Int { Int(os_proc_available_memory() / 1_048_576) }
+
     /// Whether the second head-to-toe check in `matchPerson` found head to toe.
     /// Nil when that check did not run.
     var lastBodyRetry: Bool?
     /// The body pose the last `bodyCheck` kept, for `BodyScore`.
     var lastBodyObservation: VNHumanBodyPoseObservation?
-    /// The scan's second look at the head on a photo with no face — see `scanFaceRetryEnabled`:
+    /// The scan's second look at the head on a photo with no face:
     /// "tried" when it ran, "found" when it found a face. Nil when it did not run.
     var lastScanFaceRetry: String?
     /// Every person box the last `bodyCheck` found, and the one under the kept body's head: Vision's
-    /// normalised boxes, origin bottom-left, on the upright photo. For the crop — see `uploadCropEnabled`.
+    /// normalised boxes, origin bottom-left, on the upright photo. For the crop.
     var lastPeopleBoxes: [CGRect] = []
     var lastShopperBox: CGRect?
     /// Where the last scored photo is shown and sent from, as a fraction of the upright photo, origin
-    /// top-left. Nil: shown and sent whole — see `uploadCropEnabled`.
+    /// top-left. Nil: shown and sent whole.
     var lastCropBox: CGRect?
     /// Set while a group photo's crop is being scored: the original's pixels per render pixel, which the crop
-    /// keeps — see `groupCropEnabled`. Nil otherwise.
+    /// keeps. Nil otherwise.
     var groupCropScale: CGFloat?
-    /// True when the last photo was scored from its crop — see `groupCropEnabled`.
+    /// True when the last photo was scored from its crop.
     var lastGroupCropped = false
     /// Distance between the pupils of the widest face in the last photo, in the
     /// scan's pixels. Nil without face landmarks.
@@ -231,6 +247,13 @@ final class ViewController: UIViewController {
     // MARK: - iCloud downloads
     // Only iCloud photos whose thumbnail looks like a selfie or one standing person are downloaded.
 
+    /// Most photos walked in one pass, newest first, counting only photos the scan store has
+    /// not judged yet; the rest are counted as left so "Search more photos" reaches them on
+    /// a further pass. 0 is no cap. Bounds the local pass on a very large library.
+    static let scanPhotoCap = 3000
+    /// Photos past the cap are added to the `cloudLeft` the page reads, since that is what
+    /// shows "Search more photos"; `photosLeft` carries them on their own as well.
+    static let scanCapCountsAsCloudLeft = true
     /// Most downloads per scan, newest first: on Wi-Fi, and on mobile data.
     static let cloudDownloadCapWifi = 200
     /// Mobile data used to get 100. A 2.5k-photo library's strong candidates alone ran to
@@ -277,6 +300,12 @@ final class ViewController: UIViewController {
     /// past that moment a photo whose face is too small is not fetched bigger either: that
     /// fetch, up to the per-photo limit each, is what once stretched a pass to ten minutes.
     static let cloudHardStop = true
+    /// On, a photo whose scan render came from the phone's reduced copy (Optimise iPhone
+    /// Storage, original in iCloud) and whose face is under the floor is fetched bigger from
+    /// iCloud like an iCloud-loaded one, under the same caps and limit. Off, only a photo
+    /// that itself came down from iCloud is fetched bigger; the reduced-copy one is "face
+    /// too small" and stored as such.
+    static let cloudLargerForPhoneCopy = true
     /// A match from the last scan for this email is sent again without a download when the
     /// store's face vectors for it still match the current selfie — see `ReplayStore`.
     static let cloudReplayMatches = true
@@ -289,6 +318,10 @@ final class ViewController: UIViewController {
     static let cloudFrontEnough = 10
     static let cloudSideEnough = 4
     static let cloudFrontSkipWhenEnough = true
+    /// A further pass for the same selfie ("Search more photos") fetches the fronts the first
+    /// pass left behind instead of skipping them again; otherwise such a pass changes nothing
+    /// while they are the only photos left.
+    static let cloudFrontFetchOnFurtherPass = true
     /// A face turned under this (radians, about 20°) with wide shoulders is a clear front.
     static let cloudPreviewFrontYaw = 0.35
 
@@ -305,6 +338,9 @@ final class ViewController: UIViewController {
     /// Bumped on every reset. A scan loop stops when the value changes, so a block
     /// that outlives a page reload cannot reply into the next scan.
     var scanGeneration = 0
+    /// Scans since the last reset. From the second on, a scan is a further pass for the same
+    /// selfie ("Search more photos") — see `cloudFrontFetchOnFurtherPass`.
+    var scanPasses = 0
 
     /// Reloads after the web page's process crashed, and the most allowed.
     var processReloads = 0
@@ -394,8 +430,8 @@ final class ViewController: UIViewController {
         DispatchQueue.global(qos: .utility).async {
             _ = Self.faceRecognizer
             FaceExpression.warmUp()
-            if Self.coverReadEnabled { FaceCover.warmUp() }
-            if Self.fullLengthScoreV2 && Self.objectReadEnabled { BodyObjects.warmUp() }
+            FaceCover.warmUp()
+            BodyObjects.warmUp()
             let hands = VNDetectHumanHandPoseRequest()
             if let ctx = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),

@@ -21,16 +21,16 @@ final class LibraryScan {
 
     private var matchedIds: [String] = []
     private var matchScores: [String: MatchScore] = [:]
-    // Each shown selfie's score, for the gaze resting point — see `gazeRestFromLibrary`.
+    // Each shown selfie's score, for the gaze resting point.
     private var selfieScores: [String: MuseScore] = [:]
     // Each shown selfie's face detail, for the relative blur gate.
     private var selfieDetail: [String: Float] = [:]
-    // Every clean distance scored, match or not, for the gap rule — see `gapCutEnabled`.
+    // Every clean distance scored, match or not, for the gap rule.
     private var scoredDistances: [Float] = []
     // Matches from `gapCutFloor` up to the cut-off: held back until the gap rule
     // has run, then sent last so nothing on screen moves.
     private var heldIds: [String] = []
-    // Faces under `gapCutCeiling` with their vectors — see `ownPhotoKeepEnabled`.
+    // Faces under `gapCutCeiling` with their vectors, for the own-photo keep.
     private var nearFaces: [(id: String, distance: Float, vector: [Float])] = []
     // Near-duplicates — see `duplicateDistance`. Each match's group is its own id
     // or the earlier match it repeats; the page pre-selects one per group.
@@ -55,12 +55,12 @@ final class LibraryScan {
     private var sessionRescued = 0
     private var matchedFaceRescued = 0
     private var groupSkipped = 0
-    // Scored from the shopper's crop — see `groupCropEnabled`.
+    // Scored from the shopper's crop.
     private var groupRescued = 0
     private var tooSmall = 0
     private var notFullBody = 0
     private var otherPeople = 0
-    // An animal beside the shopper — see `animalBesideDrops`.
+    // An animal beside the shopper.
     private var animals = 0
     private var sensitiveSkipped = 0
     // Originals sized after a match — see `checkOriginal`.
@@ -69,7 +69,6 @@ final class LibraryScan {
     private var sizedByPixels = 0
     // Matches lowered by `MuseScore.tiltMultiplier` (head pitched or turned).
     private var tiltedMatches = 0
-    private var lowDataSkipped = 0
 
     // What the matches cover, for the summary only; the web layer derives
     // coverage from the selection.
@@ -86,6 +85,11 @@ final class LibraryScan {
         func setOnce(_ v: Int) -> Bool { lock.lock(); defer { lock.unlock() }; if n != 0 { return false }; n = v; return true }
         var value: Int { lock.lock(); defer { lock.unlock() }; return n } }
     private let cloudFullInFlight = CloudGauge()
+    /// Bytes of downloaded photos parked until the iCloud pass reads them, and the most at once.
+    private let cloudParkedBytes = CloudGauge()
+    private var cloudParkedPeakMB = 0
+    private var memoryWarnings = 0
+    private var memoryWarningObserver: NSObjectProtocol?
     // One download started during the local pass. Its result lands in the job on the
     // download queue; the iCloud pass reads the jobs in order.
     final class CloudJob { let asset: PHAsset; let n: Int; let group = DispatchGroup(); let box = ViewController.LoadBox(); var previewRejected = false; var slowSkipped = false; var frontSkipped = false; var look: String?; var pixels: CGFloat = 0; var previewNote = ""; var data: Data?
@@ -119,7 +123,7 @@ final class LibraryScan {
         /// Sides first while sides are short, then selfies, unsure ones and fronts still wanted,
         /// fronts last once enough are in; ties go to the newer photo. With
         /// `cloudFrontSkipWhenEnough` a clear front past the line comes back marked skipped.
-        func take(front: Int, side: Int) -> CloudJob? {
+        func take(front: Int, side: Int, skipFronts: Bool) -> CloudJob? {
             lock.lock(); defer { lock.unlock() }
             guard !jobs.isEmpty else { return nil }
             func rank(_ j: CloudJob) -> Int {
@@ -132,13 +136,19 @@ final class LibraryScan {
             var best = 0
             for (i, j) in jobs.enumerated() where rank(j) < rank(jobs[best]) || (rank(j) == rank(jobs[best]) && j.n < jobs[best].n) { best = i }
             let job = jobs.remove(at: best)
-            if job.look == "front", front >= ViewController.cloudFrontEnough, ViewController.cloudFrontSkipWhenEnough { job.frontSkipped = true }
+            if job.look == "front", front >= ViewController.cloudFrontEnough, skipFronts { job.frontSkipped = true }
             return job
         }
         func drain() -> [CloudJob] { lock.lock(); defer { lock.unlock() }; let left = jobs; jobs = []; return left } }
     private let cloudPool = CloudPool()
     private let cloudFullQueue: OperationQueue
     private var cloudReplayed = 0, cloudFrontsSkipped = 0
+    /// A further pass for the same selfie — see `cloudFrontFetchOnFurtherPass`.
+    private let furtherPass: Bool
+    /// Clear fronts past `cloudFrontEnough` are left unfetched, except on a further pass.
+    private let skipFronts: Bool
+    /// Photos past `scanPhotoCap`, left for a further pass.
+    private let libraryLeft: Int
     private var cloudPreviewLooks: [String: Int] = [:]
     private var cloudSlowLink: Bool { cloudSlowAt.value > 0 }
     private var localDone = 0
@@ -151,16 +161,16 @@ final class LibraryScan {
     private var cloudOnly = 0
     // Second head-to-toe checks at the larger render — see `lastBodyRetry`.
     private var bodyRetried = 0
-    /// The second look at the head on photos with no face — see `scanFaceRetryEnabled`.
+    /// The second look at the head on photos with no face.
     private var faceRetried = 0
     private var faceRetryFound = 0
     private var faceRetryMatched = 0
     private var bodyRescued = 0
     // Mirror shots: more than one face, all the shopper's — see `sameShopperFacesMax`.
     private var sameShopper = 0
-    // Matched selfies under `selfieEyeSpacingPixels` — see `selfieEyeFloorEnabled`.
+    // Matched selfies under `selfieEyeSpacingPixels`.
     private var selfieSmallEyes = 0
-    // Matches kept out for a face the Muse cannot use — see `unusableFaceDrops`.
+    // Matches kept out for a face the Muse cannot use.
     private var unusableFace = 0
     // The same, per gate.
     private var unusableGates: [String: Int] = [:]
@@ -172,7 +182,7 @@ final class LibraryScan {
     // Eye openness of each clean matched selfie, for the relative gate.
     private var selfieOpenness: [String: Float] = [:]
     // Matched selfies the segmenter read, and how many sat over each
-    // cover limit — see `coverReadEnabled`.
+    // cover limit.
     private var coverRead = 0
     private var coverFacts: [String: Int] = [:]
     // Skipped from the library record alone — see `shapeReject`.
@@ -195,6 +205,30 @@ final class LibraryScan {
         for (key, value) in extra { entry[key] = value }
         trail[asset.localIdentifier] = entry
     }
+    /// A memory and thermal reading at this point of the scan, for the report.
+    private func sample() {
+        let mb = ViewController.residentMB()
+        memoryPeak = max(memoryPeak, mb)
+        let parkedMB = cloudParkedBytes.value / 1_048_576
+        cloudParkedPeakMB = max(cloudParkedPeakMB, parkedMB)
+        thermalPeak = max(thermalPeak, ProcessInfo.processInfo.thermalState.rawValue)
+        if tracing { memoryTrace.append([elapsedMs(since: startedAt), mb, ViewController.footprintMB(), ViewController.availableMB(), parkedMB]) }
+    }
+    private static func thermalName(_ raw: Int) -> String { ["nominal", "fair", "serious", "critical"][min(max(raw, 0), 3)] }
+    private static func freeDiskMB() -> Int {
+        let values = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return Int((values?.volumeAvailableCapacityForImportantUsage ?? 0) / 1_048_576)
+    }
+    /// Timing and device readings for the report's `checks`, where ids are allowed (the page's
+    /// `summary` carries counts only).
+    private func timingChecks() -> [String: Any] {
+        let slowest = trail.compactMap { key, entry -> (String, Int, String, String)? in
+            guard let ms = entry["judgeMs"] as? Int else { return nil }
+            return (String(key.prefix(8)), ms, entry["outcome"] as? String ?? "", entry["pass"] as? String ?? "")
+        }.sorted { $0.1 > $1.1 }.prefix(10)
+        return ["memoryTrace": memoryTrace,
+                "slowest": slowest.map { ["id": $0.0, "ms": $0.1, "outcome": $0.2, "pass": $0.3] }]
+    }
     /// `note` for a photo `matchPerson` just ran: its outcome with everything it measured.
     private func noteExamined(_ asset: PHAsset, _ outcome: String, _ extra: [String: Any] = [:]) {
         guard tracing else { return }
@@ -205,9 +239,18 @@ final class LibraryScan {
         fields["fromICloud"] = controller?.lastLoadFromCloud ?? false
         note(asset, outcome, fields.merging(extra) { _, new in new })
     }
-    // No-matches decided before body pose — see `matchBeforePose`.
+    // No-matches decided before body pose.
     private var earlyNoMatch = 0
     private var memoryPeak: Int
+    // Where the time went and what the phone was like, for a slow scan read later — see `summary`.
+    private var inCloudPass = false
+    private var localPassMs = 0, localJudgeMs = 0, cloudJudgeMs = 0, cloudWaitOnlyMs = 0, storeSaveMs = 0
+    private var memoryAtStartMB = 0, memoryAtCloudStartMB = 0
+    private var thermalPeak = 0
+    /// `[atMs, residentMB, footprintMB, availableMB, parkedMB]` every 25 local photos and every
+    /// iCloud photo (report only): what the app holds, what iOS charges it with, how much more
+    /// it may take, and how much of it is downloaded photos waiting to be read.
+    private var memoryTrace: [[Int]] = []
 
     // Photos the store decided without a load, and iCloud candidates it skipped.
     private var storeDecided = 0
@@ -245,7 +288,10 @@ final class LibraryScan {
     private var gazeSelfies = 0
 
     /// Reads the cloud limits and resets the controller's per-scan timers, so build it on the scan queue.
-    init(controller: ViewController?, assets: [PHAsset], monthsBack: Int, generation: Int, store: ScanStore?, startedAt: Date) {
+    init(controller: ViewController?, assets: [PHAsset], monthsBack: Int, generation: Int, store: ScanStore?, startedAt: Date, furtherPass: Bool = false, libraryLeft: Int = 0) {
+        self.furtherPass = furtherPass
+        self.libraryLeft = libraryLeft
+        skipFronts = ViewController.cloudFrontSkipWhenEnough && !(furtherPass && ViewController.cloudFrontFetchOnFurtherPass)
         self.controller = controller
         self.assets = assets
         self.total = assets.count
@@ -271,20 +317,32 @@ final class LibraryScan {
         cloudFullQueue = fullQueue
         controller?.cloudLargerDownloads = 0
         controller?.cloudLargerSkipped = 0
+        controller?.cloudLargerPhoneCopy = 0
         controller?.stageMs = [:]
         memoryPeak = ViewController.residentMB()
+        memoryAtStartMB = memoryPeak
+        memoryWarningObserver = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                                                        object: nil, queue: nil) { [weak self] _ in self?.memoryWarnings += 1 }
         FaceRecognizer.timing = { [weak controller] stage, ms in controller?.stageMs[stage, default: 0] += ms }
     }
 
+    deinit { if let observer = memoryWarningObserver { NotificationCenter.default.removeObserver(observer) } }
+
     /// The whole scan, in order. Stops quietly when a newer scan has replaced this one.
     func run() {
+        let localStarted = Date()
         guard localPass() else { return }
+        localPassMs = elapsedMs(since: localStarted)
         startDeferred()
         guard cloudPass() else { return }
 
         // Not for a scan another one has replaced: its records are already
         // in the newer store, and two writers on one file help nobody.
-        if controller?.scanGeneration == generation { store?.save() }
+        if controller?.scanGeneration == generation {
+            let saveStarted = Date()
+            store?.save()
+            storeSaveMs = elapsedMs(since: saveStarted)
+        }
 
         let cloudWaited = Date().timeIntervalSince(cloudPassStarted)
         let elapsed = Date().timeIntervalSince(startedAt)
@@ -334,7 +392,7 @@ final class LibraryScan {
                                       "isFullBody": isFullBody,
                                       // A knee-length side; the page picks it only when no head-to-toe photo is left.
                                       "kneeUp": kneeUp,
-                                      // Shown and sent as its crop — see `uploadCropEnabled`; the page fills the tile behind it.
+                                      // Shown and sent as its crop; the page fills the tile behind it.
                                       "cropped": cropped,
                                       // Lower is closer; the page falls back to
                                       // it when no score is sent.
@@ -375,9 +433,8 @@ final class LibraryScan {
         }
         switch record.verdict {
         case .noFace:
-            // From before the second look at the head existed: looked at once more — see `scanFaceRetryEnabled`.
-            if ViewController.scanFaceRetryEnabled { return false }
-            noFace += 1; return decided()
+            // From before the second look at the head existed: looked at once more.
+            return false
         case .noFaceChecked: noFace += 1; return decided()
         case .group: groupSkipped += 1; return decided()
         case .faceTooSmall: tooSmall += 1; return decided()
@@ -397,8 +454,8 @@ final class LibraryScan {
             guard let best = distances.min() else { return false }
             // Several faces: every one must be the shopper, as in `matchPerson`.
             // With the crop on, exactly one of up to `groupCropMaxFaces` faces under the cut
-            // loads the photo for the crop route instead — see `groupCropEnabled`.
-            if ViewController.groupCropEnabled, distances.count > 1, distances.count <= ViewController.groupCropMaxFaces,
+            // loads the photo for the crop route instead.
+            if distances.count > 1, distances.count <= ViewController.groupCropMaxFaces,
                ViewController.shopperFace(distances) != nil { return false }
             if distances.count > 1, distances.contains(where: { $0 >= ViewController.matchThreshold }) {
                 groupSkipped += 1
@@ -408,7 +465,7 @@ final class LibraryScan {
             noMatch += 1
             note(asset, "store:noMatch", ["distance": twoPlaces(best), "why": "stored face vector too far from this selfie (cut \(ViewController.matchThreshold))"])
             scoredDistances.append(best)
-            if ViewController.ownPhotoKeepEnabled, best < ViewController.gapCutCeiling,
+            if best < ViewController.gapCutCeiling,
                let index = distances.firstIndex(of: best), index < record.vectors.count {
                 nearFaces.append((asset.localIdentifier, best, record.vectors[index]))
             }
@@ -424,6 +481,19 @@ final class LibraryScan {
     /// One loaded photo through every gate. Shared by the local pass and the
     /// iCloud pass, so a downloaded photo faces exactly the same checks.
     private func examine(_ asset: PHAsset, _ image: UIImage, n: Int) {
+        let began = Date()
+        defer {
+            // How long this photo's checks took, and when in the scan — see `timingChecks`.
+            let ms = elapsedMs(since: began)
+            if inCloudPass { cloudJudgeMs += ms } else { localJudgeMs += ms }
+            if tracing, var entry = trail[asset.localIdentifier] {
+                entry["judgeMs"] = ms
+                entry["atMs"] = elapsedMs(since: startedAt)
+                entry["pass"] = inCloudPass ? "cloud" : "local"
+                entry["footprintMB"] = ViewController.footprintMB()
+                trail[asset.localIdentifier] = entry
+            }
+        }
         if controller?.lastLoadLocalCopy == true { localCopies += 1 }
 
         guard let outcome = controller?.matchPerson(in: image, asset: asset) else { return }
@@ -443,8 +513,8 @@ final class LibraryScan {
         case .noFace:
             noFace += 1
             noteExamined(asset, "noFace")
-            // With the second look on, the verdict says so, and is not looked at again.
-            remember(asset, ViewController.scanFaceRetryEnabled ? .noFaceChecked : .noFace)
+            // The verdict says the head was looked at too, so it is not looked at again.
+            remember(asset, .noFaceChecked)
 
         case .group(let faceCount):
             groupSkipped += 1
@@ -452,7 +522,7 @@ final class LibraryScan {
             // More faces than the mirror and crop rules take, or a face that
             // could not be embedded, is a group whoever the shopper is; fewer
             // are a group only against this selfie, so their vectors are kept.
-            let facesTried = max(ViewController.sameShopperFacesMax, ViewController.groupCropEnabled ? ViewController.groupCropMaxFaces : 0)
+            let facesTried = max(ViewController.sameShopperFacesMax, ViewController.groupCropMaxFaces)
             remember(asset, faceCount > facesTried || (controller?.lastEmbeddings.isEmpty ?? true) ? .group : .candidate)
 
         case .faceTooSmall(let pixels):
@@ -493,10 +563,10 @@ final class LibraryScan {
             remember(asset, .candidate)
             // The gap rule sees clean faces only: covered or strained faces
             // land between the shopper's photos and strangers.
-            let unusable = ViewController.unusableFaceDrops ? museScore?.filter : nil
+            let unusable = museScore?.filter
             if unusable == nil && museScore?.demoted != true { scoredDistances.append(distance) }
             // The closest face's vector, for the own-photo check. Clean faces only.
-            if ViewController.ownPhotoKeepEnabled, unusable == nil, museScore?.demoted != true, distance < ViewController.gapCutCeiling,
+            if unusable == nil, museScore?.demoted != true, distance < ViewController.gapCutCeiling,
                let vectors = controller?.lastEmbeddings, vectors.count == distances.count,
                let index = distances.firstIndex(of: distance) {
                 nearFaces.append((asset.localIdentifier, distance, vectors[index]))
@@ -570,11 +640,11 @@ final class LibraryScan {
                                         id: asset.localIdentifier)
                 found[type, default: 0] += 1
                 typeCounts.add(type)
-                if ViewController.gazeRestFromLibrary, type == .selfie, let museScore { selfieScores[asset.localIdentifier] = museScore }
-                if ViewController.relativeBlurGateEnabled, type == .selfie, let detail = museScore?.expression?.faceDetail,
+                if type == .selfie, let museScore { selfieScores[asset.localIdentifier] = museScore }
+                if type == .selfie, let detail = museScore?.expression?.faceDetail,
                    let cm = museScore?.cameraCm, cm <= ViewController.relativeBlurMaxCm { selfieDetail[asset.localIdentifier] = detail }
                 // The more closed eye, for the relative gate at the end.
-                if ViewController.relativeEyeGateEnabled, type == .selfie, let e = museScore?.expression {
+                if type == .selfie, let e = museScore?.expression {
                     selfieOpenness[asset.localIdentifier] = 1 - e.blinkMax
                 }
                 // Counted for the summary — see `selfieSmallEyes`.
@@ -583,7 +653,7 @@ final class LibraryScan {
                 // Streamed as found so the grid fills during the scan: the id and its
                 // verdict only, the page fetches its own pixels. A match the gap rule
                 // could still withdraw is held back, so no tile vanishes.
-                let held = ViewController.gapCutEnabled && distance >= ViewController.gapCutFloor
+                let held = distance >= ViewController.gapCutFloor
                 if held {
                     heldIds.append(asset.localIdentifier)
                 } else {
@@ -608,14 +678,12 @@ final class LibraryScan {
             return true
         case .unavailable(let reason):
             let megapixels = Double(asset.pixelWidth * asset.pixelHeight) / 1_000_000
-            if reason == .tooSlow, Original.sizeByPixelsWhenSlow, megapixels <= Original.sizeByPixelsMaxMegapixels {
+            if reason == .tooSlow, megapixels <= Original.sizeByPixelsMaxMegapixels {
                 sizedByPixels += 1
                 return false
             }
             noOriginal += 1
             return true
-        case .lowData:
-            lowDataSkipped += 1
             return true
         }
     }
@@ -655,8 +723,8 @@ final class LibraryScan {
                     return
                 }
 
-                // The photo decoded ahead of time, if `decodeAhead` started it
-                // during the previous photo; else loaded now. Either way the next
+                // The photo decoded ahead of time during the previous photo; else
+                // loaded now. Either way the next
                 // one starts decoding before this one is examined.
                 let loaded: ViewController.LoadResult? = controller?.timed("load") {
                     if let ahead, ahead.index == index {
@@ -666,7 +734,7 @@ final class LibraryScan {
                     return controller?.loadPhotoResult(asset: asset)
                 } ?? nil
                 ahead = nil
-                if ViewController.decodeAhead, index + 1 < total {
+                if index + 1 < total {
                     let nextAsset = assets[index + 1]
                     // No decode for a photo the store will most likely decide
                     // without one; a candidate that turns out to match loads then.
@@ -687,7 +755,7 @@ final class LibraryScan {
                     return
                 }
                 examine(asset, image, n: n)
-                if n % 25 == 0 { memoryPeak = max(memoryPeak, ViewController.residentMB()) }
+                if n % 25 == 0 { sample() }
                 store?.saveIfDue()
 
                 reportProgress(n)
@@ -720,7 +788,7 @@ final class LibraryScan {
                 self.note(asset, "matched", ["why": "replayed from the last scan, not downloaded again", "distance": twoPlaces(best), "type": score.type.rawValue])
                 // Held back under the gap cut like any other match; the selfie gates that need
                 // a fresh score skip a replayed selfie.
-                if ViewController.gapCutEnabled, best >= ViewController.gapCutFloor {
+                if best >= ViewController.gapCutFloor {
                     heldIds.append(id)
                 } else {
                     sendOnMain(["type": "onGalleryMatchFound",
@@ -793,7 +861,7 @@ final class LibraryScan {
             cloudQueued += 1
             job.group.enter()
             let startedAt = self.startedAt
-            cloudQueue.addOperation { [weak controller = self.controller, cloudFullInFlight = self.cloudFullInFlight, cloudStalls = self.cloudStalls, cloudSlowAt = self.cloudSlowAt, cloudPool = self.cloudPool, cloudFullQueue = self.cloudFullQueue, typeCounts = self.typeCounts] in
+            cloudQueue.addOperation { [weak controller = self.controller, cloudFullInFlight = self.cloudFullInFlight, cloudStalls = self.cloudStalls, cloudSlowAt = self.cloudSlowAt, cloudPool = self.cloudPool, cloudFullQueue = self.cloudFullQueue, typeCounts = self.typeCounts, skipFronts = self.skipFronts, cloudParkedBytes = self.cloudParkedBytes] in
                 // Small copy first; the full one only for a lone person.
                 // Once the link is called slow, a download still queued does not start — see `cloudSlowLinkEnabled`.
                 if ViewController.cloudSlowLinkEnabled, cloudSlowAt.value > 0 {
@@ -829,14 +897,15 @@ final class LibraryScan {
                         // Into the pool: a worker takes the most needed photo first, sides while
                         // sides are short, clear fronts last or not at all — see `cloudTypeFromPreview`.
                         cloudPool.add(job)
-                        cloudFullQueue.addOperation { [weak controller, cloudPool, cloudFullInFlight, typeCounts] in
-                            while let next = cloudPool.take(front: typeCounts.front, side: typeCounts.side) {
+                        cloudFullQueue.addOperation { [weak controller, cloudPool, cloudFullInFlight, typeCounts, skipFronts, cloudParkedBytes] in
+                            while let next = cloudPool.take(front: typeCounts.front, side: typeCounts.side, skipFronts: skipFronts) {
                                 if next.frontSkipped { next.group.leave(); continue }
                                 cloudFullInFlight.add(1)
                                 var full = controller?.loadFromCloudResult(asset: next.asset, pixels: next.pixels, timeout: ViewController.cloudTimeoutNow)
                                 // Held as JPEG until the scan reads it: decoded images are large,
                                 // and many may wait for the local pass to end.
                                 next.data = full?.image?.jpegData(compressionQuality: 0.92)
+                                cloudParkedBytes.add(next.data?.count ?? 0)
                                 full?.image = nil
                                 next.box.result = full
                                 cloudFullInFlight.add(-1)
@@ -850,6 +919,7 @@ final class LibraryScan {
                     cloudFullInFlight.add(1)
                     var full = controller?.loadFromCloudResult(asset: asset, pixels: pixels, timeout: ViewController.cloudTimeoutNow)
                     job.data = full?.image?.jpegData(compressionQuality: 0.92)
+                    cloudParkedBytes.add(job.data?.count ?? 0)
                     full?.image = nil
                     job.box.result = full
                     cloudFullInFlight.add(-1)
@@ -889,6 +959,9 @@ final class LibraryScan {
     /// `cloudTailMax` while a confirmed photo is still coming). False when superseded.
     private func cloudPass() -> Bool {
         cloudPassStarted = Date()
+        inCloudPass = true
+        memoryAtCloudStartMB = ViewController.residentMB()
+        sample()
         let deadline = cloudPassStarted.addingTimeInterval(ViewController.cloudTail)
         let hardDeadline = cloudPassStarted.addingTimeInterval(ViewController.cloudTailMax)
         if ViewController.cloudHardStop { controller?.cloudLargerDeadline = hardDeadline }
@@ -901,6 +974,7 @@ final class LibraryScan {
             }
             // On a slow link the scan does not wait: what has landed is read, the rest is left.
             let wait = cloudSlowLink ? 0 : max(0, deadline.timeIntervalSinceNow)
+            let waitStarted = Date()
             var arrived = job.group.wait(timeout: .now() + wait) == .success
             // Past the base wait: keep going in short steps while a confirmed
             // photo is still coming down, up to `cloudTailMax`. Each step pings
@@ -913,6 +987,7 @@ final class LibraryScan {
                 let step = min(2, max(0, hardDeadline.timeIntervalSinceNow))
                 arrived = job.group.wait(timeout: .now() + step) == .success
             }
+            cloudWaitOnlyMs += elapsedMs(since: waitStarted)
             // Settled either way below; the bar moves on whatever became of the download.
             cloudSettled += 1
             defer { sendProgress(done: total) }
@@ -943,7 +1018,7 @@ final class LibraryScan {
                 continue
             }
             autoreleasepool {
-                if let data = job.data { job.box.result?.image = UIImage(data: data); job.data = nil }
+                if let data = job.data { job.box.result?.image = UIImage(data: data); job.data = nil; cloudParkedBytes.add(-data.count) }
                 controller?.applyLoad(job.box.result)
                 guard let image = job.box.result?.image else {
                     cloudFailed += 1
@@ -957,7 +1032,7 @@ final class LibraryScan {
                 if cloudFirstDownloaded == nil { cloudFirstDownloaded = landed }
                 cloudLastDownloaded = landed
                 examine(job.asset, image, n: job.n)
-                memoryPeak = max(memoryPeak, ViewController.residentMB())
+                sample()
             }
         }
         // Nothing reads a download that lands after the deadline: the jobs
@@ -987,19 +1062,19 @@ final class LibraryScan {
     /// The gates that need every match in: the relative eye and blur gates, the gap
     /// rule with the own-photo keep, and the shopper's own gaze resting point.
     private func applyEndOfScanGates() {
-        // Relative eye gate — see `relativeEyeGateEnabled`: withdraws a selfie whose more
+        // Relative eye gate: withdraws a selfie whose more
         // closed eye is under `relativeOpenness` of the shopper's median openness.
-        if ViewController.relativeEyeGateEnabled, selfieOpenness.count >= ViewController.relativeBaselineMin {
+        if selfieOpenness.count >= ViewController.relativeBaselineMin {
             let usual = median(Array(selfieOpenness.values))
             eyeBaseline = usual
             eyeDropped = matchedIds.filter { selfieOpenness[$0].map { $0 < ViewController.relativeOpenness * usual } ?? false }
             if !eyeDropped.isEmpty { withdraw(eyeDropped, gate: "eyes under usual") }
         }
 
-        // Relative blur gate — see `relativeBlurGateEnabled`: withdraws a close selfie
+        // Relative blur gate: withdraws a close selfie
         // whose face detail is under `relativeBlurShare` of the shopper's median.
         let detailShown = matchedIds.compactMap { id in selfieDetail[id].map { (id: id, detail: $0) } }
-        if ViewController.relativeBlurGateEnabled, detailShown.count >= ViewController.relativeBlurMin {
+        if detailShown.count >= ViewController.relativeBlurMin {
             let usual = median(detailShown.map(\.detail))
             blurBaseline = usual
             blurShown = detailShown
@@ -1007,15 +1082,15 @@ final class LibraryScan {
             if !blurDropped.isEmpty { withdraw(blurDropped, gate: "blurred against usual") }
         }
 
-        // Gap rule — see `gapCutEnabled`: matches at or past the cut are withdrawn.
+        // Gap rule: matches at or past the cut are withdrawn.
         // With no gap found, a weak reference falls back to `weakReferenceCut`.
         var decidedCut = ViewController.gapCut(distances: scoredDistances)
-        if decidedCut == nil, ViewController.weakReferenceCutEnabled,
+        if decidedCut == nil,
            let farthest = matchedIds.compactMap({ matchScores[$0]?.distance }).max(), farthest >= ViewController.weakReferenceReach {
             decidedCut = ViewController.weakReferenceCut
             weakCut = true
         }
-        // The own-photo keep — see `ownPhotoKeepEnabled`. A face's nearest
+        // The own-photo keep. A face's nearest
         // distance to the sure matches, nil when it has none to compare.
         let sureMatches = nearFaces.filter { $0.distance < ViewController.ownPhotoCore && matchedIds.contains($0.id) }
         func nearestOwn(_ id: String) -> Float? {
@@ -1025,16 +1100,14 @@ final class LibraryScan {
         if let cut = decidedCut {
             gapCut = cut
             gapDropped = matchedIds.filter { (matchScores[$0]?.distance ?? 0) >= cut }
-            if ViewController.ownPhotoKeepEnabled {
-                ownKept = gapDropped.filter { (nearestOwn($0) ?? .infinity) < ViewController.ownPhotoKeepLimit }
-                let keptSet = Set(ownKept)
-                gapDropped.removeAll { keptSet.contains($0) }
-            }
+            ownKept = gapDropped.filter { (nearestOwn($0) ?? .infinity) < ViewController.ownPhotoKeepLimit }
+            let keptSet = Set(ownKept)
+            gapDropped.removeAll { keptSet.contains($0) }
             withdraw(gapDropped)
         }
 
-        // The shopper's own gaze resting point — see `gazeRestFromLibrary`.
-        if ViewController.gazeRestFromLibrary, ViewController.gazeCurve != nil {
+        // The shopper's own gaze resting point.
+        if ViewController.gazeCurve != nil {
             let shownSelfies = matchedIds.filter { selfieScores[$0] != nil }
             let offsets = shownSelfies.compactMap { ViewController.gazeOffset(selfieScores[$0]?.expression, rest: (0, 0)) }
             gazeSelfies = offsets.count
@@ -1056,30 +1129,28 @@ final class LibraryScan {
             }
         }
 
-        // The frown against the shopper's own brows — see `frownRelativeEnabled`. After the gaze
+        // The frown against the shopper's own brows. After the gaze
         // rest point, so a selfie rescored there is rescored from its new values.
-        if ViewController.frownRelativeEnabled {
-            let shownSelfies = matchedIds.filter { selfieScores[$0] != nil }
-            let close = shownSelfies.compactMap { id -> Float? in
-                guard let score = selfieScores[id], let cm = score.cameraCm, cm <= ViewController.frownBaselineMaxCm else { return nil }
-                return score.expression?.browDown
-            }
-            frownSelfies = close.count
-            if close.count >= ViewController.frownBaselineMin {
-                let usual = median(close)
-                let line = min(max(ViewController.frownLimit, usual + ViewController.frownOverUsual), ViewController.frownCeiling)
-                frownBaseline = usual
-                frownLine = line
-                var selfieAssets: [String: PHAsset] = [:]
-                PHAsset.fetchAssets(withLocalIdentifiers: shownSelfies, options: nil).enumerateObjects { asset, _, _ in selfieAssets[asset.localIdentifier] = asset }
-                for id in shownSelfies {
-                    guard let old = selfieScores[id], let new = old.refrowned(line: line), let asset = selfieAssets[id],
-                          let entry = matchScores[id], abs(new.value - old.value) > 0.0005 || new.tier != old.tier else { continue }
-                    let fields = ViewController.orderFields(asset: asset, type: .selfie, score: new)
-                    matchScores[id] = (entry.distance, entry.type, new.value, new.breakdown.merging(fields) { _, new in new })
-                    selfieScores[id] = new
-                    frownRescored.append(id)
-                }
+        let shownSelfies = matchedIds.filter { selfieScores[$0] != nil }
+        let close = shownSelfies.compactMap { id -> Float? in
+            guard let score = selfieScores[id], let cm = score.cameraCm, cm <= ViewController.frownBaselineMaxCm else { return nil }
+            return score.expression?.browDown
+        }
+        frownSelfies = close.count
+        if close.count >= ViewController.frownBaselineMin {
+            let usual = median(close)
+            let line = min(max(ViewController.frownLimit, usual + ViewController.frownOverUsual), ViewController.frownCeiling)
+            frownBaseline = usual
+            frownLine = line
+            var selfieAssets: [String: PHAsset] = [:]
+            PHAsset.fetchAssets(withLocalIdentifiers: shownSelfies, options: nil).enumerateObjects { asset, _, _ in selfieAssets[asset.localIdentifier] = asset }
+            for id in shownSelfies {
+                guard let old = selfieScores[id], let new = old.refrowned(line: line), let asset = selfieAssets[id],
+                      let entry = matchScores[id], abs(new.value - old.value) > 0.0005 || new.tier != old.tier else { continue }
+                let fields = ViewController.orderFields(asset: asset, type: .selfie, score: new)
+                matchScores[id] = (entry.distance, entry.type, new.value, new.breakdown.merging(fields) { _, new in new })
+                selfieScores[id] = new
+                frownRescored.append(id)
             }
         }
     }
@@ -1243,7 +1314,7 @@ final class LibraryScan {
                 controller?.sendToWeb(["type": "onGalleryMatchFound", "payload": storedPayload(id, score, rescored: false)])
             }
 
-            if ScanReport.url != nil { controller?.scanReport.endOfScan(droppedWhy: droppedWhy(), checks: reportChecks(), trail: trailEntries) }
+            if ScanReport.url != nil { controller?.scanReport.endOfScan(droppedWhy: droppedWhy(), checks: reportChecks().merging(timingChecks()) { _, new in new }, trail: trailEntries) }
             controller?.sendToWeb(["type": "onGalleryScanComplete",
                                    "payload": ["assetIds": ordered,
                                                // Matches the page may already show that an
@@ -1257,7 +1328,8 @@ final class LibraryScan {
                                                            "cloudSelfies": cloudSelfieCandidates,
                                                            "cloudFullLength": cloudFullCandidates,
                                                            "cloudDownloaded": cloudDownloaded,
-                                                           "cloudLeft": cloudLeft,
+                                                           "cloudLeft": cloudLeft + (ViewController.scanCapCountsAsCloudLeft ? libraryLeft : 0),
+                                                           "photosLeft": libraryLeft,
                                                            "noImage": noImage],
                                                "summary": summaryFields]])
         }
@@ -1317,7 +1389,7 @@ final class LibraryScan {
         summary["sensitive"] = sensitiveSkipped
         summary["unusableFace"] = unusableFace
         // Per-gate counts, the eye gate's baseline and withdrawals, and the
-        // cover and focal-length facts — see `selfieGatesV2`.
+        // cover and focal-length facts.
         if !unusableGates.isEmpty { summary["unusableGates"] = unusableGates }
         summary["eyeDropped"] = eyeDropped.count
         summary["eyeBaseline"] = eyeBaseline
@@ -1328,7 +1400,6 @@ final class LibraryScan {
         summary["duplicates"] = duplicates
         summary["tooLarge"] = tooLargeSkipped
         summary["noOriginal"] = noOriginal
-        summary["lowData"] = lowDataSkipped
         summary["matched"] = matchedIds.count
         summary["matchedSelfie"] = found[.selfie, default: 0]
         summary["matchedFront"] = found[.front, default: 0]
@@ -1353,15 +1424,37 @@ final class LibraryScan {
         summary["blendShift"] = controller?.lastReferenceShift
         summary["elapsedMs"] = Int(elapsed * 1000)
         summary["memoryPeakMB"] = max(memoryPeak, ViewController.residentMB())
+        // Where the time went: the local pass, the checks on photos in each pass, the
+        // time spent waiting on iCloud alone, the store write. And the phone's state.
+        summary["localPassMs"] = localPassMs
+        summary["localJudgeMs"] = localJudgeMs
+        summary["cloudJudgeMs"] = cloudJudgeMs
+        summary["cloudWaitOnlyMs"] = cloudWaitOnlyMs
+        summary["storeSaveMs"] = storeSaveMs
+        summary["memoryAtStartMB"] = memoryAtStartMB
+        summary["memoryAtCloudStartMB"] = memoryAtCloudStartMB
+        summary["memoryAtEndMB"] = ViewController.residentMB()
+        summary["footprintAtEndMB"] = ViewController.footprintMB()
+        summary["availableAtEndMB"] = ViewController.availableMB()
+        summary["cloudParkedPeakMB"] = cloudParkedPeakMB
+        summary["memoryWarnings"] = memoryWarnings
+        summary["physicalMemoryMB"] = Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)
+        summary["thermalState"] = Self.thermalName(ProcessInfo.processInfo.thermalState.rawValue)
+        summary["thermalPeak"] = Self.thermalName(max(thermalPeak, ProcessInfo.processInfo.thermalState.rawValue))
+        summary["lowPowerMode"] = ProcessInfo.processInfo.isLowPowerModeEnabled
+        summary["activeProcessors"] = ProcessInfo.processInfo.activeProcessorCount
+        summary["freeDiskMB"] = Self.freeDiskMB()
         summary["photosPerSecond"] = Int(rate)
         summary["inCloud"] = cloudOnly
         summary["cloudSelfies"] = cloudSelfieCandidates
         summary["cloudFullLength"] = cloudFullCandidates
         summary["cloudOnMobile"] = ViewController.cloudOnMobile
+        summary["networkType"] = ViewController.networkType
         summary["cloudPreviewOut"] = cloudPreviewOut
         if !cloudThumbnailOut.isEmpty { summary["cloudThumbnailOut"] = cloudThumbnailOut }
         summary["cloudLargerDownloads"] = controller?.cloudLargerDownloads ?? 0
         summary["cloudLargerSkipped"] = controller?.cloudLargerSkipped ?? 0
+        summary["cloudLargerPhoneCopy"] = controller?.cloudLargerPhoneCopy ?? 0
         summary["cloudDownloaded"] = cloudDownloaded
         summary["cloudFailed"] = cloudFailed
         // Why they failed: diskFull (Photos refuses to download on a nearly
@@ -1373,6 +1466,8 @@ final class LibraryScan {
         summary["cloudSlowLink"] = cloudSlowLink
         if cloudSlowLink { summary["cloudSlowLinkAtMs"] = cloudSlowAt.value }
         summary["cloudReplayed"] = cloudReplayed
+        summary["furtherPass"] = furtherPass
+        summary["libraryLeft"] = libraryLeft
         summary["cloudFrontsSkipped"] = cloudFrontsSkipped
         if !cloudPreviewLooks.isEmpty { summary["cloudPreviewLooks"] = cloudPreviewLooks }
         summary["cloudWaitMs"] = Int(cloudWaited * 1000)
