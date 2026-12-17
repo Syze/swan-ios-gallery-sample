@@ -238,14 +238,17 @@ extension ViewController {
     /// Second look at a candidate on its small copy before the full download: at
     /// most one face, and the same shape test as the thumbnail, now with pixels
     /// enough to tell a group from one person.
-    func cloudPreviewPasses(_ image: UIImage, kind: String) -> (passes: Bool, note: String, faceRatio: CGFloat, look: String) {
-        guard let cgImage = image.cgImage else { return (false, "unreadable", 0, "unsure") }
+    func cloudPreviewPasses(_ image: UIImage, kind: String) -> (passes: Bool, note: String, faceRatio: CGFloat, look: String, width: Int, height: Int) {
+        guard let cgImage = image.cgImage else { return (false, "unreadable", 0, "unsure", 0, 0) }
+        let size = (width: cgImage.width, height: cgImage.height)
+        // Shared under limited access: fetched whatever it looks like — see `limitedDownloadsAll`.
         let faces = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cgImage: cgImage, orientation: Self.cgOrientation(image.imageOrientation), options: [:])
             .perform([faces])
         let faceCount = faces.results?.count ?? 0
         let faceRatio = faces.results?.map(\.boundingBox.width).max() ?? 0
-        guard faceCount <= 1 else { return (false, "\(faceCount) faces", faceRatio, "unsure") }
+        if kind == "shared" { return (true, "shared by the user", faceRatio, "unsure", size.width, size.height) }
+        guard faceCount <= 1 else { return (false, "\(faceCount) faces", faceRatio, "unsure", size.width, size.height) }
         let shape = kind == "selfie" ? selfieShape(image) : fullLengthShape(image)
         // What the small copy looks like, for the download order — see `cloudTypeFromPreview`:
         // narrow shoulders say side; wide shoulders with the face to the camera say front;
@@ -259,7 +262,7 @@ extension ViewController {
                 else if spread >= Self.threeQuarterShoulderSpread, abs(yaw) < Self.cloudPreviewFrontYaw { look = "front" }
             }
         }
-        return (shape.passes, shape.passes ? "\(faceCount) face" : "\(faceCount) face, not one standing person: \(shape.why)", faceRatio, look)
+        return (shape.passes, shape.passes ? "\(faceCount) face" : "\(faceCount) face, not one standing person: \(shape.why)", faceRatio, look, size.width, size.height)
     }
 
     // MARK: - Selfie check
@@ -533,7 +536,9 @@ extension ViewController {
                 if largerCache == nil, fetchBigger, Self.cloudDownloadsAllowed, !pastLimit {
                     if phoneCopyInCloud { lastTrace["largerFrom"] = "iCloud: the scan render was the phone's reduced copy" }
                     let ratio = faces.map(\.boundingBox.width).max() ?? 0
-                    let needed = min(Self.fullResPixels, max(Self.loadPixels * 1.5, Self.minFacePixels / max(ratio, 0.01) * 1.25))
+                    // The box is a share of the width; the size asked for is the long side — see `largerCopyBySide`.
+                    let side = Self.largerCopyBySide ? CGFloat(max(cgImage.width, cgImage.height)) / CGFloat(max(cgImage.width, 1)) : 1
+                    let needed = min(Self.fullResPixels, max(Self.loadPixels * 1.5, Self.minFacePixels / max(ratio, 0.01) * side * 1.25))
                     let fetched = loadFromCloudResult(asset: asset, pixels: needed, timeout: Self.cloudTimeoutNow)
                     largerCache = fetched.image?.cgImage.flatMap { $0.width > cgImage.width ? $0 : nil }
                     if largerCache != nil {
@@ -596,8 +601,20 @@ extension ViewController {
         if widest < Self.minFacePixels {
             lastTrace["faceFloor"] = "\(Int(widest))px at the scan render, under \(Int(Self.minFacePixels))"
             if retry != nil {
-                // The head crop was cut from the largest copy on the phone already.
-                guard widestRatio * retrySourceWidth >= Self.minFacePixels else { return .faceTooSmall(pixels: Int(widest)) }
+                // The head crop was cut from the largest copy on the phone already. Under the floor
+                // there, with an original that clears it, the larger copy comes from iCloud and the
+                // head is cut again from that — see `headCropLargerFromCloud`.
+                if Self.headCropLargerFromCloud, widestRatio * retrySourceWidth < Self.minFacePixels,
+                   widestRatio * CGFloat(asset.pixelWidth) >= Self.minFacePixels,
+                   let larger = largerRender(), let pose = lastBodyObservation,
+                   let upright = BodyScore.upright(larger, .up),
+                   let found = headCropFace(in: upright, pose: pose) {
+                    retry = found
+                    retrySourceWidth = CGFloat(upright.width)
+                    lastTrace["headCropFaceLarger"] = Int(found.face.boundingBox.width * retrySourceWidth)
+                }
+                let retryRatio = retry?.face.boundingBox.width ?? widestRatio
+                guard retryRatio * retrySourceWidth >= Self.minFacePixels else { return .faceTooSmall(pixels: Int(widest)) }
             } else {
                 guard widestRatio * CGFloat(asset.pixelWidth) >= Self.minFacePixels else { return .faceTooSmall(pixels: Int(widest)) }
                 guard let larger = largerRender(), widestRatio * CGFloat(larger.width) >= Self.minFacePixels

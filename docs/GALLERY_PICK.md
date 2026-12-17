@@ -1239,6 +1239,14 @@ Every release has its own address, for example
   (`cloudLargerForPhoneCopy`); the summary counts them in
   `cloudLargerPhoneCopy`, also a field on `scan_complete`. Stored "face too
   small" verdicts are judged again once (scan store rules version 15).
+- **Limited access scans every shared photo.** Every iCloud-only photo the user
+  shared is downloaded and judged, past the thumbnail test and an earlier
+  scan's thumbnail verdict (`limitedDownloadsAll`); iOS gives no thumbnail for
+  such a photo, so a hand-picked set of iCloud photos found nothing.
+- **Small faces on iCloud photos get the larger copy.** The head-crop retry
+  fetches the larger copy from iCloud when the original clears the 120 px
+  floor (`headCropLargerFromCloud`), and the larger copy is sized by the short
+  side so a portrait photo's face clears it (`largerCopyBySide`).
 - **At most 3,000 new photos per pass.** The local pass walks the newest 3,000
   photos the scan store has not judged yet, plus every photo it has, and counts
   the rest as left (`scanPhotoCap`), so "Search more photos" shows and the next

@@ -97,6 +97,21 @@ onwards; those entries are kept for reference and need nothing on your side.
   `FaceVision.swift`, `ViewController.swift`, `LibraryScan.swift` and
   `ScanStore.swift`; page: the one event field.
 
+- **Limited access scans every shared photo.** iOS hands the scan no thumbnail
+  for an iCloud-only photo shared through the limited picker, and the thumbnail
+  test read that as "nobody", so a hand-picked set of iCloud photos found
+  nothing. Under limited access every iCloud-only photo the user shared is now
+  downloaded and judged, past the thumbnail test, the small-copy test and an
+  earlier scan's thumbnail verdict (`limitedDownloadsAll`).
+- **Small faces on iCloud photos get the larger copy.** A photo with no face on
+  the scan render goes to the head-crop retry, which cut the head from the
+  largest copy on the phone only; for an iCloud-only photo that is the render
+  itself, so a far face stayed under the 120 px floor and the larger copy was
+  never fetched. The retry now fetches it from iCloud when the original clears
+  the floor (`headCropLargerFromCloud`). And the larger copy is sized by the
+  short side, so a portrait photo's face really clears the floor
+  (`largerCopyBySide`); the trail notes `headCropFaceLarger`. Both apply under
+  full and limited access and to every type.
 - **At most 3,000 new photos per pass.** A very large library made one pass
   walk every photo in the window (9,800 for one tester, five minutes of
   thumbnail reads alone). The local pass now walks the newest 3,000 photos

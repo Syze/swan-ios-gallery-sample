@@ -322,6 +322,16 @@ final class ViewController: UIViewController {
     /// pass left behind instead of skipping them again; otherwise such a pass changes nothing
     /// while they are the only photos left.
     static let cloudFrontFetchOnFurtherPass = true
+    /// Under limited access every iCloud-only photo the user shared is downloaded and judged,
+    /// past the thumbnail test, the small-copy test and an earlier scan's thumbnail verdict:
+    /// they chose it by hand, and iOS hands the scan no thumbnail for a shared photo.
+    static let limitedDownloadsAll = true
+    /// A head crop found under the face floor on the phone's copy, with an original that
+    /// clears it: the larger copy is fetched from iCloud and the head cut again from that.
+    static let headCropLargerFromCloud = true
+    /// The larger copy is sized so the face clears the floor on a portrait photo too: the
+    /// face box is a share of the width, the size asked for is the long side.
+    static let largerCopyBySide = true
     /// A face turned under this (radians, about 20°) with wide shoulders is a clear front.
     static let cloudPreviewFrontYaw = 0.35
 

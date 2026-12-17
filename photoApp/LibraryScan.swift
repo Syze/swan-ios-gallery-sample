@@ -801,6 +801,12 @@ final class LibraryScan {
             }
         }
         self.note(asset, "noImage", ["why": note.isEmpty ? "no copy could be loaded" : note])
+        // Limited access: the user picked these by hand, so every iCloud-only one is fetched
+        // and judged, whatever its thumbnail or an earlier scan's thumbnail verdict said.
+        if ViewController.limitedDownloadsAll, controller?.isLimitedAccess == true, note.hasPrefix("in iCloud") {
+            startCloudJob(asset, n: n, kind: "shared")
+            return
+        }
         // Judged on its thumbnail or small copy by an earlier scan and
         // still only in iCloud — see `ScanStore`: no test, no download.
         if let store, let record = store.record(for: asset),
@@ -882,14 +888,17 @@ final class LibraryScan {
                         cloudStalls.set(0)
                     }
                 }
-                let check: (passes: Bool, note: String, faceRatio: CGFloat, look: String)? = preview?.image.map { controller?.cloudPreviewPasses($0, kind: kind) ?? (passes: false, note: "", faceRatio: 0, look: "unsure") }
+                let check: (passes: Bool, note: String, faceRatio: CGFloat, look: String, width: Int, height: Int)? = preview?.image.map { controller?.cloudPreviewPasses($0, kind: kind) ?? (passes: false, note: "", faceRatio: 0, look: "unsure", width: 0, height: 0) }
                 if let check, check.passes {
                     // The small copy's face box says how big the face will be at the
                     // scan's size. Under the floor, fetch the bigger copy straight away
                     // (the size the scan would ask for anyway) instead of two downloads.
                     var pixels = ViewController.loadPixels
                     if check.faceRatio > 0, check.faceRatio * pixels < ViewController.minFacePixels * ViewController.cloudFaceEstimateMargin {
-                        pixels = min(ViewController.fullResPixels, max(pixels, (ViewController.minFacePixels / check.faceRatio * 1.25).rounded(.up)))
+                        // The face box is a share of the small copy's width; the size asked for is
+                        // the long side — see `largerCopyBySide`.
+                        let side = ViewController.largerCopyBySide ? CGFloat(max(check.width, check.height)) / CGFloat(max(check.width, 1)) : 1
+                        pixels = min(ViewController.fullResPixels, max(pixels, (ViewController.minFacePixels / check.faceRatio * side * 1.25).rounded(.up)))
                     }
                     job.look = check.look
                     job.pixels = pixels
