@@ -429,7 +429,7 @@ are accepted but not shown.
 fills in as matches are found, so the picker appears before the scan has finished. That
 is what the three `scanning*` names above are for.
 
-**The three per-type screens** (`PICKER_PER_TYPE`, on in the current build) use these
+**The three per-type screens** use these
 names instead of `headingTitle` / `subHeadingTitle` / `buttonText`; the rest of the page's
 names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 `limitReachedText`, `lockedPickNotice`) apply to them as well.
@@ -440,9 +440,6 @@ names (the `scanning*` lines, `takePhotoButtonText`, `loadMoreButtonText`,
 | `nextButtonText` | Next (the same button reads `takePhotoButtonText` + " — " + the type, e.g. *Take it now — front*, while the type is short after the search) |
 | `continueButtonText` | Build (the last screen's button; starts the build) |
 | `footerText` | Only the photos you select leave your phone. (above the bottom bar) |
-| `selfieStepShortHeadingTitle` | One more selfie would help. (heading once the search is done and the type is still short) |
-| `frontStepShortHeadingTitle` | One more full length photo would help. |
-| `sideStepShortHeadingTitle` | One more side view would help. |
 | `selfieStepHeadingTitle` | The clearest selfie is chosen. |
 | `selfieStepSubHeadingTitle` | Swap it if another shows your face better. |
 | `frontStepHeadingTitle` | Your best full body photos. |
@@ -507,7 +504,7 @@ are optional: left empty (the default) they are not shown.
 | `footerText` | *(empty, hidden — under the button; set text to show it)* |
 
 The table above is the guide with **limited** photo access. With **full** access the same
-group carries this screen instead: a heading with an (i) button, two loading boxes, and the
+group carries this screen instead: a heading with an (i) button, two grey boxes, and the
 picker's bottom bar. The (i) opens a card just under it with that type's example photos and tips; a tap
 outside it closes it.
 
@@ -517,7 +514,7 @@ outside it closes it.
 │ images of you. (i)     ←──┼── (i): tipsButtonLabel, read out
 │ Load more images by... ←──┼── notFoundSubHeadingTitle
 │ ┌────────┐  ┌────────┐    │
-│ │ ░░░░░░ │  │ ░░░░░░ │    │  (loading boxes)
+│ │ ░░░░░░ │  │ ░░░░░░ │    │  (grey boxes)
 │ └────────┘  └────────┘    │
 │ (◔ 67%) (+) [  Build  ]   │
 └───────────────────────────┘
@@ -741,7 +738,7 @@ reason. Nothing here is an oversight — ask and any row can be opened up later.
 | Its four fallback sentences | `We couldn't build your Muse…` | Which one appears depends on backend behaviour, so wording you set would surface unpredictably or never |
 | Upload-failed / photos-failed | `We couldn't send your photos…` | **Never rendered.** Handed to your `onError` callback — your app decides what to show |
 | — | — | — |
-| Accepted, not shown | `landingPage` · `capturePage` · `pickerPage.headingTitle`, `subHeadingTitle`, `buttonText`, `takePhotoButtonText`, `scanning*`, `picks*`, `picked*`, `lockedPickNotice` | Their screens are behind switches that are off (`SHOW_LANDING`, `PICKER_PER_TYPE`, `RING_SCAN_PROGRESS`, `PICKS_ROW_ENABLED`, `LOCK_PRESELECTED_BODY`). Still read, so an older config does not warn |
+| Accepted, not shown | `landingPage` · `capturePage` · `pickerPage.headingTitle`, `subHeadingTitle`, `buttonText`, `takePhotoButtonText`, `scanning*`, `picks*`, `picked*`, `lockedPickNotice` | Their screens are behind switches that are off (`SHOW_LANDING`, `RING_SCAN_PROGRESS`, `PICKS_ROW_ENABLED`, `LOCK_PRESELECTED_BODY`). Still read, so an older config does not warn |
 | *(Not excluded, but special:)* `pickerPage.headingTitle` and `topUpCameraPage.headingTitle` | `Pick at least 5 photos of you.` · `One more — a side photo.` | These two are **generated** — they name a count and an angle. Leave them out and that behaviour is untouched; set them and you get a fixed sentence. See §7.3 |
 | Confirmed-selection screen | `Your photos are selected.` · `Edit selection` | **Unreachable.** `setPhase("complete")` is never called — §7.8 decision 3 |
 
@@ -833,9 +830,6 @@ replace a generated sentence with your own. See §4. Names that are accepted but
         "nextButtonText": "Next",
         "continueButtonText": "Build",
         "footerText": "Only the photos you select leave your phone.",
-        "selfieStepShortHeadingTitle": "One more selfie would help.",
-        "frontStepShortHeadingTitle": "One more full length photo would help.",
-        "sideStepShortHeadingTitle": "One more side view would help.",
         "selfieStepHeadingTitle": "The clearest selfie is chosen.",
         "selfieStepSubHeadingTitle": "Swap it if another shows your face better.",
         "frontStepHeadingTitle": "Your best full body photos.",

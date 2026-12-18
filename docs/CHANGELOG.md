@@ -20,10 +20,133 @@ onwards; those entries are kept for reference and need nothing on your side.
 
 ---
 
-## [Unreleased]
+## [1.3.48] — 2026-12-17
+
+- **Controller: 54 settled switches baked in.** The gates, reads and scores that
+  have been on for weeks in the iOS reference host are no longer behind
+  constants in `GallerySettings.swift` and the other controller files: the gap
+  rule, single-face and head-to-toe checks, the group crop, the upload crop
+  itself, the selfie gates and score, the body score, garment and document
+  reads, the capture checks, the second look at the head, and the rest. The
+  span and foot-room body checks, which the head-to-ankle rule had replaced,
+  and the Low Data Mode skip, which was off, are removed with their constants;
+  the scan report's `lowData` count (always 0) goes with them. Kept: the two
+  that are off (`uploadCropEdgeFullHeight`, `noCameraDataGateEnabled`), the
+  debug ones (`ScanStore.enabled`, `uploadCropShown`), the client-facing crop
+  choices (`uploadCropGroupOnly`, `uploadCropTight`, `uploadCropEdge`) and the
+  December rules still being tuned (the `cloud*` switches, the session and
+  matched-face rescues, the side torso, profile and sitting reads, knee-length
+  sides). No behaviour change; the scan rules version stays 15.
+- **"Search more photos" fetches the fronts the first pass left.** Once ten
+  fronts are in, the scan leaves further clear fronts in iCloud unfetched
+  (`cloudFrontSkipWhenEnough`) but still counts them as left, so the button
+  stayed and every tap ran a pass that skipped the same photos again. A
+  further pass for the same selfie now fetches them
+  (`cloudFrontFetchOnFurtherPass`); the report says which pass it was
+  (`furtherPass`). iOS controller change in `ViewController.swift`,
+  `GalleryScan.swift`, `GalleryPhotos.swift` and `LibraryScan.swift`; no page
+  change.
+
+- **Page: `onCaptureComplete` removed, and the picker is per-type only.** The
+  callback fired only from the five-shot fallback, which is gone, so the prop,
+  its `GalleryCaptureResult` type and the host callback name are removed; a
+  host still passing it gets a TypeScript error and nothing else. The picker's
+  `step` props are required and its one-grid branches (coverage row, "pick at
+  least N" heading, pick-order badges, fronts-and-sides-only filter) are gone.
+
+- **Page: 33 settled switches baked in.** Behaviour that had been on (or off)
+  for weeks with nobody flipping it is now the only behaviour, and the other
+  path is gone: the three per-type screens and their guides (the one-grid picker
+  and the five-shot camera fallback are removed, with the `capture` phase and
+  the `capture_*` and `scan_stopped_by_continue` events), the grid from the
+  scan's start with skeleton tiles and the finishing line, the per-type bottom
+  bar, the selfie's 9:16 stream and caption states, the camera's swapped
+  re-ask from settings and from the first frame, the square second selfie, the
+  per-type camera copy and the old `topUpPage` / `typeGuidePage` group names,
+  the blurred tile fill, pre-selection rules (Tier A selfies only, wide eyes
+  last, Tier B fallback, true side first, picks first and selfies first in the
+  scan-end order), locked picks of any tier, counted top-ups of accepted shots
+  only, "Search more" widening and its empty-type notice, the build's
+  foreground re-check, retry on a dropped socket and token renewal on 401, the
+  reduced-motion fade, and the short "one more … would help" heading (its three
+  `*StepShortHeadingTitle` names are dropped from the text config). No
+  behaviour changes. Controller update: no.
+
+- **Page: the full-access guide holds still, and holds through "Search more".**
+  Its two boxes are plain grey now, no loading sweep: the search has ended, and
+  a sweep said "still looking" (`GUIDE_BOXES_STATIC`). "Search more" tapped on
+  the guide keeps the guide on screen while the pass runs, plus and Next held,
+  and the grid takes over only once a photo of the type arrives; before, the
+  pass swapped in the grid with skeleton tiles (`GUIDE_STAYS_ON_SEARCH_MORE`).
+  The "none of this type" notice shows on the guide at the end of the pass.
+  Limited access unchanged. Controller update: no.
+
+- **A face just under the floor on a reduced phone copy is read from iCloud.**
+  With "Optimise iPhone Storage" on, Photos answers the scan render from the
+  reduced copy it keeps and does not flag the photo as in iCloud; when the face
+  then came in under 120 px, the scan looked for a bigger copy on the phone,
+  found none, and did not go to iCloud for one since the render had not come
+  from there. The photo was "face too small" and the scan store kept that
+  answer. The same photo passed on a day the phone held a full copy. Such a
+  photo is now fetched bigger from iCloud like an iCloud-loaded one, under the
+  same caps and time limit (`cloudLargerForPhoneCopy`); its trail entry says
+  `largerFrom`, and the summary counts them in `cloudLargerPhoneCopy` (within
+  `cloudLargerDownloads`), which the page's `scan_complete` event also carries
+  as a field of its own. The scan store's rules version is 15, so stored "too
+  small" verdicts are judged again once. iOS controller change in
+  `FaceVision.swift`, `ViewController.swift`, `LibraryScan.swift` and
+  `ScanStore.swift`; page: the one event field.
+
+- **Limited access scans every shared photo.** iOS hands the scan no thumbnail
+  for an iCloud-only photo shared through the limited picker, and the thumbnail
+  test read that as "nobody", so a hand-picked set of iCloud photos found
+  nothing. Under limited access every iCloud-only photo the user shared is now
+  downloaded and judged, past the thumbnail test, the small-copy test and an
+  earlier scan's thumbnail verdict (`limitedDownloadsAll`).
+- **Small faces on iCloud photos get the larger copy.** A photo with no face on
+  the scan render goes to the head-crop retry, which cut the head from the
+  largest copy on the phone only; for an iCloud-only photo that is the render
+  itself, so a far face stayed under the 120 px floor and the larger copy was
+  never fetched. The retry now fetches it from iCloud when the original clears
+  the floor (`headCropLargerFromCloud`). And the larger copy is sized by the
+  short side, so a portrait photo's face really clears the floor
+  (`largerCopyBySide`); the trail notes `headCropFaceLarger`. Both apply under
+  full and limited access and to every type.
+- **At most 3,000 new photos per pass.** A very large library made one pass
+  walk every photo in the window (9,800 for one tester, five minutes of
+  thumbnail reads alone). The local pass now walks the newest 3,000 photos
+  the scan store has not judged yet, plus every photo it has, and counts the
+  rest as left (`scanPhotoCap`), so "Search more photos" shows and the next
+  pass continues into them. `skipped` gains `photosLeft`; with
+  `scanCapCountsAsCloudLeft` they are also inside `cloudLeft`, which is what
+  the page reads for the button. iOS controller change; no page change.
+- **Scan reports say where the time went.** `summary` gains `localPassMs`,
+  `localJudgeMs`, `cloudJudgeMs` (the checks on photos in each pass),
+  `cloudWaitOnlyMs` (time spent waiting on iCloud alone), `storeSaveMs`,
+  `memoryAtStartMB`, `memoryAtCloudStartMB`, `memoryAtEndMB`,
+  `physicalMemoryMB`, `thermalState`, `thermalPeak`, `lowPowerMode`,
+  `activeProcessors`, `freeDiskMB`, `networkType` (wifi, cellular/5G, 4G, 3G
+  or 2G, wired, other or offline, `+lowData` in Low Data Mode),
+  `footprintAtEndMB` and `availableAtEndMB` (what iOS charges the app with and
+  how much more it may take), `cloudParkedPeakMB` (the most downloaded photos
+  held unread at once) and `memoryWarnings`. The report's `checks` gain
+  `memoryTrace` (`[atMs, residentMB, footprintMB, availableMB, parkedMB]`
+  samples) and `slowest` (the ten photos
+  whose checks took longest), and each trail entry its `judgeMs`, `atMs`, `pass` and
+  `footprintMB`. iOS controller change in `LibraryScan.swift`; no page change.
+
+## [1.3.47] — 2026-12-15
 
 ### Mobile
 
+- **Page: "Take it now" on a full type opens the camera.** Since 1.3.45 the
+  plus menu's camera row stays on for a type that is already full, but a tap
+  on it closed the sheet and redrew the grid without opening the camera: the
+  return-by-itself rule (back to the grid once the type is full and no shot is
+  being checked) fired the moment the camera opened, as the type was already
+  full. The rule now waits for a shot of this visit, so a camera opened on a
+  full type stays open until a shot lands or the user goes back; a short type
+  still returns by itself once the shots fill it. Controller update: no.
 - **MediaPipe comes from Google's Swift package (controller).** The
   `MediaPipeTasksVision` CocoaPod is deprecated by Google, and its targets
   declare iOS 12, which Xcode 27 refuses to build; Google's only current
